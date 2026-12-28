@@ -1,0 +1,13 @@
+/* Animate the content, excluding the fixed call/message buttons on listing pages. */
+@keyframes hb-slide {
+  from { opacity: 0.2; transform: translate3d(var(--hb-shift), 0, 0) }
+  to   { opacity: 1; transform: translate3d(0, 0, 0) }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #v[data-enter="next"] { --hb-shift: min(92vw, 440px) }
+  #v[data-enter="back"] { --hb-shift: max(-92vw, -440px) }
+  #v[data-enter] > :not(.lay):not(.stick),
+  #v[data-enter] > .lay > div > :not(.stick) {
+    animation: hb-slide 285ms cubic-bezier(.22, .72, .23, 1);
+  }
+}

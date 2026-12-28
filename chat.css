@@ -1,0 +1,84 @@
+/* Inbox and conversation use the same selectable accent as the marketplace. */
+.inbox-search { display:flex; background:var(--soft); border:1px solid var(--line); border-radius:19px; gap:10px; align-items:center; padding-inline:14px 6px; color:var(--mute) }
+.inbox-search input { background:transparent; border:0; padding:8px 5px 8px 0; color:var(--ink); font-weight:400 }
+.inbox-search:focus-within { outline:2px solid var(--lnk); outline-offset:1px }
+.inbox-search input:focus { outline:0 }
+.inbox-filter, .reply-rail { display:flex; align-items:center; gap:8px; overflow-x:auto; scrollbar-width:none; overscroll-behavior-inline:contain }
+.inbox-filter::-webkit-scrollbar, .reply-rail::-webkit-scrollbar { display:none }
+.inbox-filter button, .reply-rail button { border-radius:999px; font-size:14px; padding:6px 13px; min-height:40px; flex:none; white-space:nowrap }
+.inbox-filter button span { display:grid; place-items:center; padding:0 4px; font-size:12px; border-radius:8px; background:var(--soft); color:var(--ink); min-width:21px; height:21px }
+.inbox-filter button[aria-pressed=true] { color:var(--on); background:var(--go); border-color:var(--go) }
+.inbox-filter button[aria-pressed=true] span { background:#ffffffc9; color:#152a1f }
+.inbox #chat-list { background:transparent; gap:3px }
+.inbox #chat-list a { padding:14px 12px; background:var(--bg); border-radius:18px }
+.inbox #chat-list a[data-unread=true] { background:var(--soft) }
+.inbox #chat-list .un > b { color:var(--ink) }
+.no-chats { display:grid; justify-items:center; gap:14px; text-align:center; color:var(--mute); margin-top:32px }
+.no-chats button { color:var(--ink) }
+#v:has(> .thread) { padding-block:6px calc(75px + env(safe-area-inset-bottom)) }
+.thread.narrow {
+  --occupied:calc(139px + env(safe-area-inset-bottom) + env(safe-area-inset-top));
+  height:calc(100vh - var(--occupied));
+  height:calc(100dvh - var(--occupied));
+  min-height:248px;
+  gap:9px;
+  grid-template-rows:auto minmax(0,1fr) auto;
+}
+.chat-head, .chat-head > a, .chat-head > div { display:flex; align-items:center; gap:10px }
+.chat-head { border-bottom:1px solid var(--line); padding-block:2px 10px }
+.chat-head > a, .chat-head > div { flex:1 }
+.chat-head .ph, .chat-head .ava { width:48px; height:48px; flex:none }
+.chat-head .ph { border-radius:14px }
+.chat-head .ph img { width:100%; height:100%; object-fit:cover }
+.chat-head b, .chat-head small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.chat-head small { color:var(--mute); font-size:14px; margin-top:2px }
+.chat-actions { position:relative; flex:none; z-index:3 }
+.chat-actions summary { list-style:none; cursor:pointer; display:grid; place-items:center; width:44px; height:44px; background:var(--soft); border-radius:50%; color:var(--mute) }
+.chat-actions summary::-webkit-details-marker { display:none }
+.chat-actions[open] summary { color:var(--lnk) }
+.chat-actions > div { position:absolute; top:calc(100% + 6px); right:0; padding:5px; border-radius:16px; display:grid; background:var(--card); border:1px solid var(--line); box-shadow:0 8px 30px #0b24171c }
+.chat-actions button { min-width:150px; white-space:nowrap; border:none; justify-content:start }
+.chat-window { position:relative; min-height:0 }
+.chat-stream { height:100%; overflow-y:auto; overscroll-behavior:contain; padding:2px 4px 6px; display:flex; flex-direction:column; gap:16px; scrollbar-width:thin }
+.chat-safety { color:var(--mute); width:fit-content; margin-inline:auto; max-width:440px; flex:none; font-size:13px; display:flex; gap:7px; align-items:center }
+.chat-safety .i { height:18px; width:18px }
+.thread .chat-window .ms { min-height:0; flex:1 0 auto; padding:0; gap:7px }
+.thread .ms p { max-width:min(85%,465px); font-size:15.5px; line-height:1.38 }
+.thread .ms p.me { background:var(--deep); color:#fff }
+.thread .ms small { margin-top:4px; font-size:11px; opacity:1; color:var(--mute) }
+.thread .ms p.me small { color:#ffffffc9 }
+.thread .ms p img { width:min(254px,58vw); height:min(207px,48vw); object-fit:contain; background:#0000000a }
+#new-replies { position:absolute; inset:auto 0 8px auto; font-size:14px; min-height:40px; color:var(--on); background:var(--go); border:none; box-shadow:var(--shadow); border-radius:24px }
+#new-replies .i { width:16px }
+.thread .say { position:static; display:grid; grid-template-columns:auto 1fr auto; gap:4px; background:var(--soft); border-radius:25px; padding:4px; box-shadow:none }
+.thread .say label { background:var(--card); color:var(--lnk); cursor:pointer }
+.thread .say:focus-within { border-color:var(--lnk) }
+.thread .say textarea { min-height:42px; max-height:106px; resize:none; padding:10px 6px; line-height:22px; background:none; border:none; outline:none; font-weight:400; overflow-y:auto }
+.thread .say .reply-rail { grid-column:1 / -1; padding:4px 4px 2px }
+.reply-rail button { min-height:37px; color:var(--ink); font-size:13px; background:var(--card) }
+.reply-rail button:focus-visible, .inbox-filter button:focus-visible { outline-offset:-3px }
+.chat-first .reply-rail { flex-wrap:wrap; overflow:visible; gap:7px }
+.chat-first p, .chat-first h2 { overflow-wrap:anywhere }
+.chat-first button[data-reply] { background:var(--soft) }
+@media (hover:hover) {
+  .inbox #chat-list a:hover, .chat-actions button:hover { background:var(--soft) }
+  .reply-rail button:hover { border-color:var(--lnk); color:var(--lnk) }
+}
+@media (min-width:760px) {
+  #v:has(> .thread) { padding-block:14px 18px }
+  .thread.narrow { --occupied:105px }
+}
+@media (max-height:490px) {
+  .thread .say .reply-rail { display:none }
+  .chat-head { padding:0 0 3px }
+  .chat-head .ava, .chat-head .ph { width:36px; height:36px }
+  .thread.narrow { min-height:200px; gap:4px }
+}
+@media (max-width:365px) {
+  .inbox-filter button { font-size:13px; gap:4px; padding-inline:10px }
+  .inbox #chat-list a { padding-inline:6px; gap:8px }
+}
+.thread .say .reply-rail button { width:auto; height:auto; min-height:38px; padding:6px 12px; border-radius:999px }
+:root[data-c=blue] .thread .ms p.me { background:#164782 }
+:root[data-c=red] .thread .ms p.me { background:#7a302d }
+:root[data-c=green] .thread .ms p.me, :root[data-c=orange] .thread .ms p.me { background:#174b39 }

@@ -1,0 +1,53 @@
+/* Live suggestions anchor to the search field, outside the decorative mask. */
+.market .cover { overflow:visible }
+.pasture,.cover::after { border-radius:inherit }
+.cover:focus-within { z-index:4 }
+.finder { position:relative; max-width:640px; width:100% }
+#suggest { position:absolute; inset:calc(100% + 5px) 0 auto; border:1px solid var(--line); border-radius:16px; background:var(--card); color:var(--ink); box-shadow:0 14px 32px #071f1926; z-index:5; padding:5px; max-height:38vh; overflow:auto }
+#suggest a { display:grid; grid-template-columns:20px minmax(0,1fr) auto; gap:9px; align-items:center; padding:12px 9px; min-height:46px; border-radius:11px; font-size:15px; overflow-wrap:anywhere }
+#suggest b { font-weight:540 }
+#suggest .i { width:18px; color:var(--lnk) }
+#suggest small { color:var(--mute); max-width:118px; font-size:12px }
+#suggest a:hover,#suggest a:focus-visible { background:var(--soft) }
+.quick-search input { font-size:16px; flex:1; text-overflow:ellipsis }
+.fast-row { display:flex; align-items:center; gap:7px; overflow:auto; scrollbar-width:none; padding:3px 2px; margin:-3px -2px; overscroll-behavior-inline:contain }
+.fast-row::-webkit-scrollbar { display:none }
+.fast { flex:none; display:inline-flex; gap:5px; align-items:center; font-size:14px; font-weight:500; border-radius:24px; padding:7px 13px; min-height:40px; background:var(--soft); color:var(--ink) }
+.fast.picked { color:var(--on); background:var(--go) }
+.fast .i,.result-count .i { width:17px; height:17px }
+.reset-filters { color:var(--lnk); background:var(--card); border:1px solid var(--line) }
+.result-count { display:flex; flex-wrap:wrap; align-items:center; gap:4px 18px; font-size:14px }
+.result-count b { margin-right:auto; font-weight:580; font-size:16px }
+#v .result-count .lk { min-height:38px; gap:5px; font-size:14px; max-width:none; padding:0 }
+.choice-card { display:flex; flex-direction:column; min-width:0 }
+.choice-card .lot { flex:1 }
+.pick-ad { font-weight:450; font-size:13px; background:transparent; color:var(--mute); border:0; gap:6px; padding:7px 4px; min-height:40px; align-self:flex-start }
+.pick-ad span { display:grid; place-items:center; border:1px solid var(--mute); border-radius:5px; width:17px; height:17px }
+.pick-ad .i { width:14px; height:14px; opacity:0; stroke-width:3 }
+.pick-ad[aria-pressed=true] { color:var(--lnk) }
+.pick-ad[aria-pressed=true] span { background:var(--go); color:var(--on); border-color:var(--go) }
+.pick-ad[aria-pressed=true] .i { opacity:1 }
+#compare-bar { position:sticky; bottom:calc(82px + env(safe-area-inset-bottom)); justify-self:center; z-index:3; display:flex; gap:4px; align-items:center; justify-content:space-between; padding:6px; border:1px solid var(--line); background:var(--card); border-radius:19px; box-shadow:0 4px 24px #0c302333 }
+#compare-bar button { min-height:42px; font-size:14px; padding-inline:12px }
+#dlg:has(.compare-table) { width:min(94vw,700px) }
+.compare-table { overflow:auto; max-height:58vh }
+.compare-table table { border-collapse:separate; border-spacing:0; width:100%; font-size:14px; text-align:left }
+.compare-table th,.compare-table td { vertical-align:top; padding:9px; min-width:122px; border-bottom:1px solid var(--line); overflow-wrap:anywhere }
+.compare-table th[scope=row],.compare-table thead td { min-width:82px; position:sticky; left:0; background:var(--card); color:var(--mute); font-size:12px; font-weight:450; max-width:96px }
+.compare-table img { display:block; width:100%; height:79px; object-fit:cover; border-radius:11px; margin-bottom:8px }
+.compare-table tbody tr:first-child td { font-weight:650; color:var(--lnk) }
+@media (min-width:780px) {
+  #compare-bar { bottom:18px }
+  .sf { grid-template-columns:1.2fr 1fr; align-items:center }
+  .sf > :not(.finder,.pf2) { grid-column:1/-1 }
+}
+@media (max-width:540px) {
+  .result-count { font-size:13px; justify-content:space-between; gap:0 8px }
+  #v .result-count .lk { font-size:13px }
+  .result-count b { flex-basis:100% }
+  .sf { gap:9px }
+  .quick-search input::placeholder { font-size:14px }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .pick-ad span,.fast { transition:background-color .16s ease-out }
+}
