@@ -1,5 +1,5 @@
 import { periodOf, makeMeter, insights, selectDay, saveCSV } from './insights.js';
-import { can, ROLES, THEMES, GROUPS, SPECS, specsFor, optsOf, fold, CITIES, KMS, nearest, distKm } from './core.js'; import { T, RULES, PRIV } from './i18n.js';
+import { can, ROLES, THEMES, GROUPS, SPECS, specsFor, optsOf, fold, CITIES, KMS, nearest, distKm } from './core.js'; import { T, RULES, PRIV } from './i18n.js?v=180';
 const $ = s => document.querySelector(s), v = $('#v'), esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const fallback = new Map();
 const LS = {
@@ -229,6 +229,54 @@ Object.assign(I, {
   expand:'<path d="M6 18 18 6M7 6h11v11"/>'
 });
 const nxIcons = { overview:'grid', analytics:'chart', stats:'scale', queue:'shield', ads:'list', reports:'flag', users:'team', cats:'tag', log:'time', set:'sl' };
+// Customers sign up and return to the action that brought them here.
+// Reuse only the visible phone field when switching tabs, never the password.
+function memberAccess(register) {
+  const az = lang === 'az', posting = LS.get('next') === '#/new';
+  const phone = $('.nx-member input[name=phone]')?.value || '';
+  const title = posting ? t('newad') : register ? adText('Hesab yarat','Создать аккаунт') : adText('Hesaba giriş','Вход в аккаунт');
+  const subtitle = posting
+    ? adText('Elan vermək üçün qeydiyyatdan keçin və ya hesabınıza daxil olun.', 'Чтобы подать объявление, создайте аккаунт или войдите.')
+    : adText('Elanlarınızı və mesajlarınızı bir yerdə idarə edin.', 'Управляйте объявлениями и перепиской в одном месте.');
+  return `<section class="nx-member" aria-labelledby="nx-member-title" data-no-swipe>
+    <header>
+      <a href="#/" class="wordmark" aria-label="${adText('Bazara keç','Перейти на рынок')}">Naxir<b>.az</b></a>
+      <button type="button" data-a="lang" data-k="${az?'ru':'az'}" aria-label="${az?'Русский':'Azərbaycan'}">${az?'RU':'AZ'}</button>
+    </header>
+    <div>
+      <h1 id="nx-member-title">${title}</h1>
+      <p>${subtitle}</p>
+    </div>
+    <nav class="nx-choice" aria-label="${adText('Hesab','Аккаунт')}">
+      <a href="#/register"${register ? ' aria-current="page"' : ''}>${t('reg')}</a>
+      <a href="#/login"${register ? '' : ' aria-current="page"'}>${t('login')}</a>
+    </nav>
+    <form data-f="${register?'register':'login'}">
+      ${register ? inp('name',t('name'),'type="text" required autocomplete="name" minlength="2" maxlength="50"') : ''}
+      <div class="nx-number">
+        <label for="nx-phone">${t('phone')}</label>
+        ${register ? '' : `<button type="button" data-a="memberKeyboard" aria-label="${adText('İstifadəçi adı ilə giriş','Войти по имени пользователя')}">ABC</button>`}
+        <input id="nx-phone" name="phone" type="tel" inputmode="tel" required autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="48" value="${esc(phone)}" placeholder="050 123 45 67">
+      </div>
+      <div class="nx-password">
+        <label for="nx-password">${register?t('pass8'):t('pass')}</label>
+        <input id="nx-password" name="password" type="password" required autocomplete="${register?'new-password':'current-password'}" ${register?'minlength="8" ':''}maxlength="128">
+        <button type="button" data-a="memberPassword" aria-label="${adText('Şifrəni göstər','Показать пароль')}" aria-pressed="false">${ic('eye')}</button>
+      </div>
+      ${register ? `<div class="nx-agree">
+        <input type="checkbox" name="agree" id="nx-agree" required>
+        <label for="nx-agree">${az
+          ? '<span><a href="#/rules" data-a="memberRules">Qaydalar</a> və <a href="#/privacy" data-a="memberPrivacy">məxfilik siyasəti</a> ilə razıyam.</span>'
+          : '<span>Я принимаю <a href="#/rules" data-a="memberRules">правила</a> и <a href="#/privacy" data-a="memberPrivacy">политику конфиденциальности</a>.</span>'}</label>
+      </div>` : ''}
+      <p class="err" role="alert"></p>
+      <button class="go" type="submit">${register?adText('Hesab yarat','Создать аккаунт'):t('login')}</button>
+      ${register ? `<p class="nx-note">${adText('Nömrə yalnız giriş üçündür. SMS təsdiqi yoxdur. Alıcılarla mesajla əlaqə saxlayın.', 'Номер нужен только для входа. Подтверждения по СМС нет. Общайтесь с покупателями в чате.')}</p>` : ''}
+    </form>
+    <a class="nx-return" href="#/">${ic('back')}${adText('Bazara qayıt','Вернуться на рынок')}</a>
+  </section>`;
+}
+
 function sharedSignIn(admin) {
   const az = lang === 'az';
   const title = admin ? t('admin') : adText('Heyvan bazarı','Рынок животных');
@@ -384,7 +432,7 @@ let form = null; const V = {
     const sim = l.similar || [];
     return [l.title, `${l.status !== 'active' ? `<p class="note r">${t('st_' + l.status)}${l.reason ? ': ' + esc(T['w_' + l.reason] ? t('w_' + l.reason) : l.reason) : ''}</p>` : ''}<div class="lay"><div><div class="gw"><div class="gal">${l.imgs.map(i => `<div class="ph">${pic(i, l.title)}</div>`).join('')}</div><span class="cnt">1/${N}</span><span class="gb"><button class="hrt" data-a="share" data-n="${esc(l.title)}" aria-label="${t('share')}">${ic('share')}</button><button class="hrt${favs.has(l.id) ? ' on' : ''}" data-a="fav" data-id="${esc(l.id)}" aria-label="${t('favs')}">${ic('heart')}</button></span>${l.vip ? `<span class="vip">${ic('crown')}${t('vip')}</span>` : ''}${N > 1 ? `<div class="ths">${l.imgs.map((i, n) => `<button data-a="th" data-n="${n}"${n ? '' : ' class="on"'} aria-label="${n + 1}">${pic(i)}</button>`).join('')}</div>` : ''}</div>${l.desc ? `<div class="box des"><h3>${t('desc')}</h3><p class="pre">${esc(l.desc)}</p><span class="mut sm">${day(l.at)}, ${l.views} ${t('views').toLowerCase()}</span></div>` : ''}${F.map(([k, a]) => `<div class="box fx"><h3>${t('sp_' + k)}</h3><dl>${a.map(([n, x]) => `<div><dt>${esc(n)}</dt><dd>${esc(x)}</dd></div>`).join('')}</dl></div>`).join('')}</div>
     <div><div class="box"><h1>${esc(l.title)}</h1><span class="price">${money(l)}</span>${l.demo ? `<span class="st">${t('demo')}</span>` : ''}<div class="tl">${big.map(([i, x]) => `<div>${ic(i)}<span>${esc(x)}</span></div>`).join('')}</div>${pills.length ? `<div class="pls">${pills.map(([x, k]) => `<span class="${k || ''}">${ic('ok')}${esc(x)}</span>`).join('')}</div>` : ''}</div>
-    <a class="box sel" href="#/u/${esc(l.uid)}">${ava(l.seller)}<span class="f" style="gap:1px"><b>${esc(l.seller?.name)}</b><span class="mut sm">${l.seller?.verified ? t('verified') : t('seller')}, ${l.seller?.n} ${t('found')}</span></span></a>${l.mine ? `<div class="act">${l.status === 'hidden' ? '' : `<a class="b go" href="#/edit/${esc(l.id)}">${t('edit')}</a>`}<a class="b" href="#/mine">${t('mine')}</a></div>` : l.demo ? `<p class="note">${t(server ? 'e_demo' : 'demoNotice')}</p>${server ? '' : `<a class="b go" href="#/chats">${ic('chat')}${t('tryChat')}</a>`}` : l.status === 'active' ? `<p class="note">${t('safe')}</p><div class="act stick"><button data-a="phone" data-id="${esc(l.id)}">${ic('phone')}${t('call')}</button><button class="go" data-a="msg" data-title="${esc(l.title)}" data-id="${esc(l.id)}">${ic('chat')}${t('write')}</button></div>` : ''}${l.mine ? '' : `<button class="lk" data-a="report" data-t="listing" data-id="${esc(l.id)}">${t('report')}</button>`}${l.flags && can(me?.role, 'listings.act') ? modBtns(l) : ''}</div></div>${sim.length ? `<section class="f"><h2>${t('sim')}</h2><div class="grid">${sim.map(cardH).join('')}</div></section>` : ''}`];
+    <a class="box sel" href="#/u/${esc(l.uid)}">${ava(l.seller)}<span class="f" style="gap:1px"><b>${esc(l.seller?.name)}</b><span class="mut sm">${l.seller?.verified ? t('verified') : t('seller')}, ${l.seller?.n} ${t('found')}</span></span></a>${l.mine ? `<div class="act">${l.status === 'hidden' ? '' : `<a class="b go" href="#/edit/${esc(l.id)}">${t('edit')}</a>`}<a class="b" href="#/mine">${t('mine')}</a></div>` : l.demo ? `<p class="note">${t(server ? 'e_demo' : 'demoNotice')}</p>${server ? '' : `<a class="b go" href="#/chats">${ic('chat')}${t('tryChat')}</a>`}` : l.status === 'active' ? `<p class="note">${t('safe')}</p><div class="act stick">${HB.market || l.chatOnly ? '' : `<button data-a="phone" data-id="${esc(l.id)}">${ic('phone')}${t('call')}</button>`}<button class="go" data-a="msg" data-title="${esc(l.title)}" data-id="${esc(l.id)}">${ic('chat')}${t('write')}</button></div>` : ''}${l.mine ? '' : `<button class="lk" data-a="report" data-t="listing" data-id="${esc(l.id)}">${t('report')}</button>`}${l.flags && can(me?.role, 'listings.act') ? modBtns(l) : ''}</div></div>${sim.length ? `<section class="f"><h2>${t('sim')}</h2><div class="grid">${sim.map(cardH).join('')}</div></section>` : ''}`];
   },
   async new() { if (!needLogin()) return; if (!mayPost()) return [t('newad'), `<div class="box narrow"><h2>${t('e_admin_only')}</h2>${conf.support ? `<p>${t('s_sup')}: ${esc(conf.support)}</p>` : ''}</div>`]; return [t('newad'), openAdDraft()]; },
   async edit([id]) {
@@ -395,7 +443,7 @@ let form = null; const V = {
     form = { id, imgs: [...l.imgs], pt: l.pt || null, own: !!l.mine };
     return [t('editad'), adForm(l)];
   },
-  async mine() { if (!needLogin()) return; const d = await api('GET', 'mine'); return [t('mine'), d.items.length ? `<div class="grid">${d.items.map(l => `<div class="li"><a href="#/l/${esc(l.id)}"><div class="ph">${pic(l.img, l.title)}</div><div>${st(l.status)}<b>${money(l)}</b><span class="t">${esc(l.title)}</span><small>${l.views} ${t('views').toLowerCase()}, ${l.calls} ${t('calls')}</small>${l.reason ? `<small class="err">${esc(l.reason)}</small>` : ''}</div></a><div class="tx">${l.status !== 'hidden' ? `<a class="b" href="#/edit/${esc(l.id)}">${t('edit')}</a>` : ''}${l.status === 'active' ? `<button data-a="status" data-to="sold" data-id="${esc(l.id)}">${t('sold_b')}</button>` : ''}${['expired', 'sold'].includes(l.status) ? `<button data-a="status" data-to="renew" data-id="${esc(l.id)}">${t('renew')}</button>` : ''}<button class="red" data-a="delAd" data-id="${esc(l.id)}">${t('del')}</button></div></div>`).join('')}</div>` : `${empty}${t('none')}</p>${mayPost() ? `<a class="b go" href="#/new">${t('add')}</a>` : ''}`]; },
+  async mine() { if (!needLogin()) return; const d = await api('GET', 'mine'); return [t('mine'), d.items.length ? `<div class="grid">${d.items.map(l => `<div class="li"><a href="#/l/${esc(l.id)}"><div class="ph">${pic(l.img, l.title)}</div><div>${st(l.status)}<b>${money(l)}</b><span class="t">${esc(l.title)}</span><small>${l.views} ${t('views').toLowerCase()}${HB.market ? '' : `, ${l.calls} ${t('calls')}`}</small>${l.reason ? `<small class="err">${esc(l.reason)}</small>` : ''}</div></a><div class="tx">${l.status !== 'hidden' ? `<a class="b" href="#/edit/${esc(l.id)}">${t('edit')}</a>` : ''}${l.status === 'active' ? `<button data-a="status" data-to="sold" data-id="${esc(l.id)}">${t('sold_b')}</button>` : ''}${['expired', 'sold'].includes(l.status) ? `<button data-a="status" data-to="renew" data-id="${esc(l.id)}">${t('renew')}</button>` : ''}<button class="red" data-a="delAd" data-id="${esc(l.id)}">${t('del')}</button></div></div>`).join('')}</div>` : `${empty}${t('none')}</p>${mayPost() ? `<a class="b go" href="#/new">${t('add')}</a>` : ''}`]; },
   async favs() { if (!needLogin()) return; const d = await api('GET', 'favs'); favs = new Set(d.ids); return [t('favs'), d.items.length ? `<div class="grid">${d.items.map(cardH).join('')}</div>` : `${empty}${t('none')}</p>`]; },
   async chats() {
     if (!needLogin()) return;
@@ -501,17 +549,17 @@ let form = null; const V = {
     const common = `<div class="box f">${look()}</div>${consentUI()}<div class="lst"><a href="#/rules">${t('rules')}</a><a href="#/privacy">${t('priv')}</a>${HB.web ? '' : `<a href="#/server">${t('server')}</a>`}${conf.support ? `<span>${t('s_sup')}: ${esc(conf.support)}</span>` : ''}</div>`;
     if (HB.market && !me) return [t('me'), `<div class="narrow f">
       <div class="box f"><h2>${adText('Heyvan bazarı','Рынок животных')}</h2>
-      <p class="mut">${adText('Elanlara sərbəst baxın. Elan yerləşdirmək və yazışmaq üçün sınaq hesabına daxil olun.','Просматривайте объявления свободно. Для публикации и переписки войдите в тестовый аккаунт.')}</p>
-      <a class="b go" href="#/login">${t('login')}</a></div>${common}
+      <p class="mut">${adText('Elan vermək və yazışmaq üçün telefon nömrənizlə hesab yaradın və ya daxil olun.', 'Чтобы размещать объявления и общаться, зарегистрируйтесь по номеру телефона или войдите.')}</p>
+      <div class="nx-join"><a class="b go" href="#/register">${t('reg')}</a><a class="b" href="#/login">${t('login')}</a></div></div>${common}
       ${NAT ? '' : `<a class="b" href="#/admin">${ic('shield')}${t('admin')}</a>`}</div>`];
     if (!me) return [t('me'), `<div class="narrow f">${localNote()}${!server || HB.privateTest ? `<a class="b" href="#/admin">${ic('shield')}${t('admin')}</a>` : ''}<div class="act"><a class="b go" href="#/login">${t('login')}</a><a class="b" href="#/register">${t('reg')}</a></div>${common}</div>`];
     const s = (await api('GET', 'searches')).items;
-    return [t('me'), `<div class="narrow f">${localNote()}<div class="box sel">${ava(me, 'big')}<span class="f" style="gap:4px"><h1>${esc(me.name)}</h1><span class="mut">${esc(me.phone)}</span>${me.role !== 'user' ? `<span class="st active">${t('r_' + me.role)}</span>` : ''}</span></div>${me.role !== 'user' ? `<a class="b go" href="#/admin">${ic('shield')}${t('admin')}${queue ? ` (${queue})` : ''}</a>` : ''}<div class="lst"><a href="#/mine">${t('mine')}</a><a href="#/favs">${t('favs')}</a><a href="#/notes">${t('notes')}</a></div>${s.length ? `<h3>${t('searches')}</h3><div class="lst">${s.map(x => `<span><a class="g" href="#/s?${qs(x.q)}">${esc([x.q.q, x.q.cat && cn(cat(x.q.cat)), x.q.g && !x.q.cat && gn(GROUPS.find(g => g.id === x.q.g)), x.q.breed, x.q.delivery && t('deliv'), x.q.neg && t('neg'), x.q.swap && t('x_swap'), x.q.vet && t('withVet'), x.q.region && city(x.q.region), x.q.km && x.q.km + ' ' + t('km'), x.q.min || x.q.max ? `${x.q.min || 0}-${x.q.max || '...'} ₼` : ''].filter(Boolean).join(', ') || t('all'))}</a><button class="ib" data-a="delS" data-id="${esc(x.id)}" aria-label="${t('del')}">${ic('x')}</button></span>`).join('')}</div>` : ''}<form class="box" data-f="me">${upl('av', t('avatar'), me.av, 'rnd')}${inp('name', t('name'), 'maxlength="50" required', me.name)}<label>${t('region')}<select name="region">${opts(cityO(), me.region, t('choose'))}</select></label>${chk('wa', t('hasWa'), me.wa)}${chk('farm', t('farm'), me.farm)}<button class="go">${t('save')}</button></form>${common}<div class="lst"><button data-a="chpass">${t('chpass')}</button><button data-a="logout">${t('logout')}</button><button class="red" data-a="delMe">${t('delacc')}</button></div></div>`];
+    return [t('me'), `<div class="narrow f">${localNote()}<div class="box sel">${ava(me, 'big')}<span class="f" style="gap:4px"><h1>${esc(me.name)}</h1><span class="mut">${esc(me.phone)}</span>${me.role !== 'user' ? `<span class="st active">${t('r_' + me.role)}</span>` : ''}</span></div>${me.role !== 'user' ? `<a class="b go" href="#/admin">${ic('shield')}${t('admin')}${queue ? ` (${queue})` : ''}</a>` : ''}<div class="lst"><a href="#/mine">${t('mine')}</a><a href="#/favs">${t('favs')}</a><a href="#/notes">${t('notes')}</a></div>${s.length ? `<h3>${t('searches')}</h3><div class="lst">${s.map(x => `<span><a class="g" href="#/s?${qs(x.q)}">${esc([x.q.q, x.q.cat && cn(cat(x.q.cat)), x.q.g && !x.q.cat && gn(GROUPS.find(g => g.id === x.q.g)), x.q.breed, x.q.delivery && t('deliv'), x.q.neg && t('neg'), x.q.swap && t('x_swap'), x.q.vet && t('withVet'), x.q.region && city(x.q.region), x.q.km && x.q.km + ' ' + t('km'), x.q.min || x.q.max ? `${x.q.min || 0}-${x.q.max || '...'} ₼` : ''].filter(Boolean).join(', ') || t('all'))}</a><button class="ib" data-a="delS" data-id="${esc(x.id)}" aria-label="${t('del')}">${ic('x')}</button></span>`).join('')}</div>` : ''}<form class="box" data-f="me">${upl('av', t('avatar'), me.av, 'rnd')}${inp('name', t('name'), 'maxlength="50" required', me.name)}<label>${t('region')}<select name="region">${opts(cityO(), me.region, t('choose'))}</select></label>${HB.market ? '' : chk('wa', t('hasWa'), me.wa)}${chk('farm', t('farm'), me.farm)}<button class="go">${t('save')}</button></form>${common}<div class="lst"><button data-a="chpass">${t('chpass')}</button><button data-a="logout">${t('logout')}</button><button class="red" data-a="delMe">${t('delacc')}</button></div></div>`];
   },
   async login() { return [t('login'), `<div class="narrow f"><form class="box" data-f="login">${inp('phone', t('phone'), 'type="tel" autocomplete="username" required placeholder="050 000 00 00"')}${inp('password', t('pass'), 'type="password" autocomplete="current-password" required')}<p class="err" role="alert"></p><button class="go">${t('login')}</button></form><a class="b" href="#/register">${t('noacc')}</a></div>`]; },
   async register() { return [t('reg'), `<div class="narrow f"><form class="box" data-f="register">${inp('name', t('name'), 'autocomplete="name" maxlength="50" required')}${inp('phone', t('phone'), 'type="tel" autocomplete="username" required placeholder="050 000 00 00"')}${inp('password', t('pass8'), 'type="password" autocomplete="new-password" minlength="8" required')}${chk('agree', t('agree'))}<div class="row w"><a class="more" href="#/rules">${t('rules')}</a><a class="more" href="#/privacy">${t('priv')}</a></div><p class="err" role="alert"></p><button class="go">${t('reg')}</button></form><a class="b" href="#/login">${t('hasacc')}</a></div>`]; },
   async u([id]) { const x = await api('GET', 'users/' + id), d = await api('GET', 'listings', { seller: id }); return [x.name, `<div class="box"><div class="sel">${ava(x, 'big')}<h1>${esc(x.name)}</h1></div>${x.verified ? `<span class="st active">${t('verified')}</span>` : ''}<span class="mut">${[city(x.region), t('since') + ' ' + new Date(x.since).toLocaleDateString('ru')].filter(Boolean).map(esc).join(', ')}</span>${me?.id !== id ? `<div class="act"><button data-a="blockU" data-id="${esc(id)}">${t(x.blocked ? 'unblock' : 'block')}</button><button class="red" data-a="report" data-t="user" data-id="${esc(id)}">${t('report')}</button></div>` : ''}</div><h2>${t('s_ads')}</h2>${d.items.length ? `<div class="grid">${d.items.map(cardH).join('')}</div>` : `${empty}${t('none')}</p>`}`]; },
-  async rules() { return [t('rules'), `<div class="box narrow"><p class="pre">${esc(RULES[L()])}</p><p class="mut sm">${t('geon')}</p></div>`]; }, async privacy() { return [t('priv'), `<div class="box narrow"><p class="pre">${esc(PRIV[L()])}</p>${conf.support ? `<p>${esc(conf.support)}</p>` : ''}<a class="b" href="#/delete-account">${t('delacc')}</a></div>`]; },
+  async rules() { return [t('rules'), `<div class="box narrow"><p class="pre">${esc(RULES[L()])}</p><p class="mut sm">${t('geon')}</p></div>`]; }, async privacy() { return [t('priv'), `<div class="box narrow"><p class="pre">${esc(HB.market ? t('marketPrivacy') : PRIV[L()])}</p>${conf.support ? `<p>${esc(conf.support)}</p>` : ''}<a class="b" href="#/delete-account">${t('delacc')}</a></div>`]; },
   async 'delete-account'() {
     return [t('delacc'), `<section class="box narrow"><h1>${t('delacc')}</h1><p>${t('deleteHelp')}</p>
       ${me ? `<button class="red" data-a="delMe">${t('delacc')}</button>` : `<button class="go" data-a="loginToDelete">${t('login')}</button>`}
@@ -953,7 +1001,7 @@ function pics(changed = false) {
 /* rasm telefonning o'zida kichraytiriladi va qayta kodlanadi (joylashuv ma'lumoti ham shunda yo'qoladi) */
 async function shrink(f) { const u = URL.createObjectURL(f); try { const im = new Image(); im.src = u; await im.decode(); const k = Math.min(1, 1400 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.max(1, im.naturalWidth * k | 0); c.height = Math.max(1, im.naturalHeight * k | 0); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', .82); } finally { URL.revokeObjectURL(u); } }
 
-const busy = async (b, f) => { if (b?.disabled) return; if (b) b.disabled = true; try { return await f(); } catch (e) { if (e?.code === 'stale') return; if (!e?.code) console.error(e); const er = b?.closest('form')?.querySelector('.err'); if (er) { er.textContent = errT(e); er.scrollIntoView({ block: 'center' }); } else toast(errT(e)); if (e?.code === 'login') { if ((HB.sharedTest || HB.market && r === 'admin') && !token) return show(); if (!HB.sharedTest) needLogin(); } } finally { if (b) b.disabled = false; } };
+const busy = async (b, f) => { if (b?.disabled) return; if (b) b.disabled = true; try { return await f(); } catch (e) { if (e?.code === 'stale') return; if (!e?.code) console.error(e); const er = b?.closest('form')?.querySelector('.err'); if (er) { er.textContent = errT(e); er.scrollIntoView({ block: 'center' }); } else toast(errT(e)); if (e?.code === 'login') { if ((HB.sharedTest || HB.market && cur().r === 'admin') && !token) return show(); if (!HB.sharedTest) needLogin(); } } finally { if (b) b.disabled = false; } };
 const searchKeys = new Set(['q', 'g', 'cat', 'region', 'near', 'km', 'min', 'max', 'breed', 'sex', 'sort', 'use', 'vet', 'preg', 'seller', 'delivery','neg','swap']);
 const cur = () => {
   const [p, search] = location.hash.slice(2).split('?'), [r, ...a] = p.split('/');
@@ -972,16 +1020,21 @@ async function show(keep, alreadySynced = false) {
     if (r === 'server' && HB.web) return navigate('#/');
     if (!alreadySynced && r !== 'server' && token && !me) await sync();
     if (g !== gen) return;
-    // A shared test client only shows the login form until its own session is valid.
-    if (!me && (HB.sharedTest || (HB.market && ['admin','login','register'].includes(r)))) {
+    // Keep the public posting route separate from the staff sign-in.
+    const member = HB.market && ['new','login','register'].includes(r);
+    if (!me && (HB.sharedTest || member || (HB.market && r === 'admin'))) {
       if (token) throw {code:'net'};
       releasePrivatePhotos();
       $('#top').innerHTML = ''; $('#nav').innerHTML = '';
       paint();
-      document.title = (r === 'admin' ? t('admin') : t('login')) + ' | Naxir.az';
-      v.innerHTML = sharedSignIn(r === 'admin');
+      if (member && r === 'new') LS.set('next', '#/new');
+      document.title = t(r === 'admin' ? 'admin' : member && r !== 'login' ? 'reg' : 'login') + ' | Naxir.az';
+      v.innerHTML = member ? memberAccess(r !== 'login') : sharedSignIn(r === 'admin');
+      window.hbScene?.(r, keep, false);
+      if (!keep) scrollTo(0, 0);
       return;
     }
+    if (HB.market && !me && LS.get('next')) LS.set('next', '');
     if ((HB.sharedTest || HB.market) && ['login','register','server'].includes(r)) return navigate('#/');
     if (r !== 'server' && (!conf || !r)) conf = await api('GET', 'config');
     if (g !== gen) return;
@@ -1005,6 +1058,22 @@ const catCh = id => { const k = cat(id), f = $('[data-f=ad]'), o = val(f), x = {
 const after = () => { const n = LS.get('next'); LS.set('next', ''); navigate(n && !/^#\/(login|register)/.test(n) ? n : '#/me'); };
 const pickP = r => r.region === 'me' ? { near: 'me', km: +r.km || 10 } : r.region ? { region: r.region, km: +r.km || 0 } : {};
 const A = {
+  memberPassword(b) {
+    const field = $('#nx-password'), reveal = field.type === 'password';
+    field.type = reveal ? 'text' : 'password';
+    b.setAttribute('aria-pressed', String(reveal));
+  },
+  memberKeyboard(b) {
+    const field = $('#nx-phone'), text = field.type === 'tel';
+    field.type = field.inputMode = text ? 'text' : 'tel';
+    field.placeholder = text ? '' : '050 123 45 67';
+    field.labels[0].textContent = text ? adText('İstifadəçi adı','Имя пользователя') : t('phone');
+    b.textContent = text ? '123' : 'ABC';
+    b.setAttribute('aria-label', text ? t('phone') : adText('İstifadəçi adı ilə giriş','Войти по имени пользователя'));
+    field.focus();
+  },
+  memberRules() { return ask(`<h2>${t('rules')}</h2><p class="pre">${esc(RULES[L()])}</p>`); },
+  memberPrivacy() { return ask(`<h2>${t('priv')}</h2><p class="pre">${esc(HB.market ? t('marketPrivacy') : PRIV[L()])}</p>`); },
   demoPhoto() {
     if ((server && !HB.privateTest && !HB.sharedTest && !HB.market) || !form || form.pu || form.sending || form.imgs.length >= conf.maxPhotos ||
         form.imgs.includes('demo:jersey-test')) return;
@@ -1176,7 +1245,12 @@ const F = {
     LS.set('next','');
     if (cur().r === 'admin' && me?.role === 'user') return navigate('#/');
     await show(false, true);
-  }, async register(f) { await enter(await api('POST', 'auth/register', { ...val(f), lang })); after(); },
+  },
+  async register(f) {
+    await enter(await api('POST', 'auth/register', { ...val(f), lang }));
+    if (HB.market) conf = null;
+    after();
+  },
   async me(f) { me = await api('PATCH', 'me', val(f)); toast(t('saved')); if (f.isConnected) show(1); },
   async firstSay(f) {
     const text = val(f).text.trim(), field = f.elements.namedItem('text');

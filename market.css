@@ -482,3 +482,41 @@ body:has(.nx-auth) :is(#top,#nav) { display:none }
   #top .logo:has(.nx-mark) {gap:5px}
 }
 @media(max-width:385px){#top .nx-mark {display:none}}
+
+/* Public account forms share the market palette and mobile tap targets. */
+body:has(.nx-member) :is(#top,#nav) { display:none }
+#v:has(.nx-member) { padding:calc(18px + env(safe-area-inset-top)) 14px calc(18px + env(safe-area-inset-bottom)); min-height:100vh; min-height:100dvh; place-items:center; background:var(--soft) }
+.nx-member { width:min(100%,454px); display:grid; gap:19px; padding:28px 32px 18px; border:1px solid var(--line); border-radius:24px; background:var(--card); box-shadow:0 16px 52px #172c2212 }
+.nx-member header { display:flex; align-items:center; justify-content:space-between }
+.nx-member .wordmark { font-size:29px; padding-block:6px }
+.nx-member header button { min-height:42px; padding:7px 14px; font-size:14px; border-radius:22px }
+.nx-member h1 { font-size:26px; letter-spacing:-.6px }
+.nx-member h1 + p,.nx-member .nx-note { font-size:14px; color:var(--mute); margin-top:6px; line-height:1.45 }
+.nx-choice,.nx-join { display:grid; grid-template-columns:1fr 1fr; gap:6px }
+.nx-choice { padding:4px; border-radius:15px; background:var(--soft) }
+.nx-choice a { display:grid; place-items:center; min-height:44px; font-size:15px; font-weight:500; color:var(--mute); border-radius:12px }
+.nx-choice a[aria-current] { background:var(--card); color:var(--ink); box-shadow:0 2px 5px #10211a20; font-weight:650 }
+.nx-member :is(.nx-number,.nx-password) { display:grid; position:relative; gap:5px }
+.nx-member input:not([type=checkbox]) { background:var(--bg); box-shadow:inset 0 0 0 1px #61806c13; min-height:50px }
+.nx-member input:is(#nx-phone,#nx-password) { padding-inline-end:58px }
+.nx-member :is(.nx-number,.nx-password) button { position:absolute; inset:auto 3px 3px auto; min-height:44px; width:46px; padding:0; background:transparent; border:none; color:var(--mute); font-size:13px }
+.nx-member .nx-password [aria-pressed=true] { background:var(--soft); color:var(--lnk) }
+.nx-member .nx-agree { display:flex; align-items:center; gap:10px; min-height:44px }
+.nx-member .nx-agree label { font-weight:400; font-size:14px; cursor:pointer }
+.nx-agree a { color:var(--lnk); text-decoration:underline; text-underline-offset:3px }
+.nx-member .err:empty { display:none }
+.nx-member .go { min-height:50px; font-weight:600 }
+.nx-member .nx-note { font-size:13px; text-align:center; margin:0 }
+.nx-return { display:flex; justify-content:center; align-items:center; gap:5px; min-height:44px; font-size:14px; font-weight:500 }
+.nx-return svg.i { width:17px; height:17px }
+@media(max-width:510px) {
+  #v:has(.nx-member) { padding:calc(12px + env(safe-area-inset-top)) 20px calc(12px + env(safe-area-inset-bottom)); background:var(--card); align-content:start }
+  .nx-member { padding:0; border:0; box-shadow:none; gap:15px }
+  .nx-member form { gap:12px }
+  .nx-member h1 { font-size:24px }
+}
+@media(max-width:350px) {
+  #v:has(.nx-member) { padding-inline:14px }
+  .nx-join { grid-template-columns:1fr }
+  .nx-choice a { font-size:14px }
+}
