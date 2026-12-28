@@ -520,3 +520,45 @@ body:has(.nx-member) :is(#top,#nav) { display:none }
   .nx-join { grid-template-columns:1fr }
   .nx-choice a { font-size:14px }
 }
+
+/* Latest listings and seller visibility */
+.nx-live {
+  display:flex; align-items:center; flex-wrap:wrap; gap:8px;
+  padding:7px 10px 7px 12px; border:1px solid var(--line);
+  background:var(--card); border-radius:17px; min-width:0;
+}
+.market > .nx-live { margin-block:0 -10px }
+.nx-live strong { font-size:16px; font-weight:600 }
+.nx-live .nx-mine { color:var(--lnk); background:var(--soft); border:none; padding:8px 12px; gap:7px; min-height:44px; font-size:15px; font-weight:600 }
+.nx-live .nx-mine .i { width:19px; height:19px }
+.nx-checked { display:inline-flex; gap:4px; align-items:center; color:var(--mute); font-size:12px; font-weight:400; font-variant-numeric:tabular-nums }
+.nx-live .nx-checked { margin-left:auto }
+.nx-checked::before { content:''; border-radius:50%; width:7px; height:7px; background:#249760; margin-right:2px }
+.nx-checked.nx-failed { color:var(--bad) }
+.nx-checked.nx-failed::before { background:currentColor }
+.nx-checked.nx-failed > span { display:none }
+.nx-live p { flex-basis:100%; margin:0 0 5px; font-size:14px; line-height:1.4; color:var(--mute) }
+.nx-live [data-a=refreshAds] { width:44px; min-height:44px; padding:0; color:var(--ink); background:var(--soft); border:0; border-radius:14px }
+.nx-live [data-a=refreshAds] .i { width:21px; height:21px }
+.nx-head .nx-checked { margin-left:12px }
+.nx-head .nx-checked:before { background:#16855a }
+.nx-head .nx-checked.nx-failed:before { background:currentColor }
+@media (prefers-reduced-motion:no-preference) {
+  [data-a=refreshAds][aria-busy=true] .i { animation:nx-spin 1.2s linear infinite }
+  @keyframes nx-spin { to { transform:rotate(360deg) } }
+}
+@media(max-width:600px) {
+  .nx-head .nx-checked { margin-left:0; display:flex; font-size:11px }
+  .nx-head > div:has(.nx-checked) { display:block; margin-right:auto }
+  .nx-head > div:has(.nx-checked) small { display:none }
+  .nx-live .nx-checked > span { display:none }
+  .nx-live { gap:6px; padding:5px 7px 5px 9px }
+  .nx-live .nx-mine { font-size:14px; padding:8px }
+}
+
+/* Automatic publication */
+.nx-approval { padding:12px 15px; border:1px solid var(--line); border-radius:16px; background:var(--card) }
+form .nx-approval { background:var(--bg) }
+.nx-approval .c { min-height:44px; font-weight:600; cursor:pointer }
+.nx-approval .mut { margin:4px 0; line-height:1.45 }
+.nx-approval a.b { color:var(--lnk); background:var(--soft); border:0 }

@@ -2,8 +2,8 @@
 export const T = {
 e_chat_only: ["Satıcı ilə çatda əlaqə saxlayın.", "Свяжитесь с продавцом в чате."],
 marketPrivacy: [
-  "Hesab üçün adınızı, telefon nömrənizi və şifrənizin qorunan yoxlama dəyərini saxlayırıq. Bu sınaq versiyasında nömrə SMS ilə yoxlanılmır. Nömrəni hesabları idarə edən əməkdaşlar görə bilər. Alıcılar sizinlə çatda yazışır.\n\nTəsdiqdən sonra adınız, elan mətni, bölgə və şəkillər hamıya görünür. Elana telefon nömrənizi və dəqiq ünvanınızı yazmayın. Mesajlar, seçilmişlər, şikayətlər və hesab parametrləri serverdə saxlanılır.\n\nGiriş cəhdlərini məhdudlaşdırmaq və təkrar baxışları ayırmaq üçün müvəqqəti kodlardan istifadə edirik. Əlavə statistika seçimini profildə dəyişə bilərsiniz. Hesabınızı, elanlarınızı və yazışmalarınızı silmək üçün profildə silmə əməlini şifrənizlə təsdiqləyin.",
-  "Для работы аккаунта мы храним имя, номер телефона и защищённый хеш пароля. В этой тестовой версии номер не подтверждается по SMS. Номер доступен сотрудникам с правом управления аккаунтами. Покупатели связываются с вами через чат.\n\nПосле одобрения ваше имя, текст объявления, регион и фотографии доступны всем. Не публикуйте номер телефона и точный адрес. Сообщения, избранное, жалобы и настройки аккаунта хранятся на сервере.\n\nВременные коды помогают ограничивать попытки входа и исключать повторные просмотры. Выбор дополнительной статистики можно изменить в профиле. Чтобы удалить аккаунт, объявления и переписку, подтвердите удаление паролем в профиле."
+  "Hesab üçün adınızı, telefon nömrənizi və şifrənizin qorunan yoxlama dəyərini saxlayırıq. Bu sınaq versiyasında nömrə SMS ilə yoxlanılmır. Nömrəni hesabları idarə edən əməkdaşlar görə bilər. Alıcılar sizinlə çatda yazışır.\n\nElan dərc ediləndə adınız, elan mətni, bölgə və şəkillər hamıya görünür. Elana telefon nömrənizi və dəqiq ünvanınızı yazmayın. Mesajlar, seçilmişlər, şikayətlər və hesab parametrləri serverdə saxlanılır.\n\nGiriş cəhdlərini məhdudlaşdırmaq və təkrar baxışları ayırmaq üçün müvəqqəti kodlardan istifadə edirik. Əlavə statistika seçimini profildə dəyişə bilərsiniz. Hesabınızı, elanlarınızı və yazışmalarınızı silmək üçün profildə silmə əməlini şifrənizlə təsdiqləyin.",
+  "Для работы аккаунта мы храним имя, номер телефона и защищённый хеш пароля. В этой тестовой версии номер не подтверждается по SMS. Номер доступен сотрудникам с правом управления аккаунтами. Покупатели связываются с вами через чат.\n\nПосле публикации ваше имя, текст объявления, регион и фотографии доступны всем. Не публикуйте номер телефона и точный адрес. Сообщения, избранное, жалобы и настройки аккаунта хранятся на сервере.\n\nВременные коды помогают ограничивать попытки входа и исключать повторные просмотры. Выбор дополнительной статистики можно изменить в профиле. Чтобы удалить аккаунт, объявления и переписку, подтвердите удаление паролем в профиле."
 ],
 deliveryQuick: ["Çatdırılma", "Доставка"],
 withVet: ["Baytar sənədi", "Ветдокументы"],
@@ -414,8 +414,8 @@ how1: ["Qeydiyyatdan keçin", "Зарегистрируйтесь"],
 how1p: ["Ad, telefon və parol kifayətdir.", "Достаточно имени, телефона и пароля."],
 how2: ["Elan göndərin", "Отправьте объявление"],
 how2p: ["Şəkil, qiymət və şəhəri əlavə edin.", "Добавьте фото, цену и город."],
-how3: ["Admin yoxlayıb dərc edir", "Админ проверяет и публикует"],
-how3p: ["Yoxlanmamış elan saytda görünmür.", "Непроверенное объявление на сайте не показывается."],
+how3: ["Elanın vəziyyətinə baxın", "Проверьте статус объявления"],
+how3p: ["«Elanlarım» bölməsində elanın dərc edildiyini və ya yoxlamada olduğunu görəcəksiniz.", "В разделе «Мои объявления» видно, опубликовано объявление или оно ещё на проверке."],
 how4: ["Heyvan seçin", "Выберите животное"],
 how4p: ["Növə, şəhərə və məsafəyə görə axtarın.", "Ищите по виду, городу и расстоянию."],
 how5: ["Zəng edin və ya yazın", "Позвоните или напишите"],

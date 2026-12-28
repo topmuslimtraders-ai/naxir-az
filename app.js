@@ -1,5 +1,5 @@
-import { periodOf, makeMeter, insights, selectDay, saveCSV } from './insights.js';
-import { can, ROLES, THEMES, GROUPS, SPECS, specsFor, optsOf, fold, CITIES, KMS, nearest, distKm } from './core.js'; import { T, RULES, PRIV } from './i18n.js?v=180';
+import { periodOf, makeMeter, insights, selectDay, saveCSV } from './insights.js?v=d6ce6f237b710818';
+import { can, ROLES, THEMES, GROUPS, SPECS, specsFor, optsOf, fold, CITIES, KMS, nearest, distKm } from './core.js?v=d6ce6f237b710818'; import { T, RULES, PRIV } from './i18n.js?v=d6ce6f237b710818';
 const $ = s => document.querySelector(s), v = $('#v'), esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const fallback = new Map();
 const LS = {
@@ -10,7 +10,9 @@ const HB = window.HB || {}, LANGS = ['az', 'ru'], NAT = window.HBNative || windo
 let lang = LANGS.includes(LS.get('lang')) ? LS.get('lang') : 'az';
 let server = (HB.web ? HB.server || location.origin : LS.get('offline') ? '' : LS.get('server') || HB.server || '').replace(/\/+$/, '');
 const sessionOrigin = () => server || 'offline';
-const platform = HB.platform === 'ios' ? 'ios' : window.Android ? 'android' : 'web';
+// Only use the UA to tailor UI. Server sessions always determine permissions.
+const liveAndroid = HB.market && /(?:^|\s)NaxirAndroid\/(\d+\.\d+\.\d+)(?:\s|$)/.exec(window.navigator?.userAgent || '')?.[1];
+const platform = HB.platform === 'ios' ? 'ios' : window.Android || liveAndroid ? 'android' : 'web';
 const meter = makeMeter(LS, sessionOrigin, platform);
 let lastReport = null, metric = 'visitors';
 function screenEvent(route, returning = false) {
@@ -96,6 +98,7 @@ const cardH = l => `<article class="li lot">
       ${l.n > 1 ? `<span class="shots">${ic('cam')}${l.n}</span>` : ''}
     </div>
     <div class="lot-copy">
+      ${l.needsPublication ? publicationBadge(l) : ''}
       <b>${money(l)}</b><span class="t">${esc(l.title)}</span>
       <small>${ic('pin')}<span>${esc(city(l.region))}</span>${l.km != null ? `<i class="km">${l.km} ${t('km')}</i>` : ''}</small>
       <small class="details-line">${l.vet ? `<span class="checked" title="${t('docs')}" aria-label="${t('docs')}">${ic('ok')}</span>` : ''}${esc(bits(l) || day(l.at))}</small>
@@ -123,7 +126,7 @@ function ask(html, okT, red) { return new Promise(done => { const d = $('#dlg');
 
 function chrome(title) {
   const r = location.hash.split('?')[0].split('/')[1] || '', top = ['', 's', 'find', 'chats', 'me', 'new'].includes(r), dot = n => n ? `<i class="dot" style="font-style:normal">${n > 99 ? '99+' : n}</i>` : '', on = k => r === k || (k === 's' && r === 'find') ? ' class="on"' : '';
-  $('#top').innerHTML = `<div>${top ? '' : `<button class="ib" data-a="back" aria-label="${t('back')}">${ic('back')}</button>`}${top ? `<a class="logo" href="#/">${HB.market && !NAT ? '<img class="nx-mark" src="icon-192.png" width="40" height="40" alt="">' : ''}<span class="wordmark">Naxir<b>.az</b></span></a>` : `<h1>${esc(title || '')}</h1>`}<span id="links"><a href="#/"${on('')}>${t('home')}</a><a href="#/s?${qs(placeQ())}"${on('s')}>${t('search')}</a><a href="#/chats"${on('chats')}>${t('chats')}</a></span>${me && me.role !== 'user' ? `<a class="ib b" href="#/admin" aria-label="${t('admin')}">${ic('shield')}${dot(queue)}</a>` : ''}<button class="lb" data-a="look" aria-label="${t('look')}"><i></i>${lang.toUpperCase()}</button><a class="ib b shortcut" href="#/favs" aria-label="${t('favs')}">${ic('heart')}</a><a class="ib b" href="#/notes" aria-label="${t('notes')}">${ic('bell')}${dot(un.notes)}</a><a class="ib b" id="tme" href="#/me" aria-label="${t('me')}">${ic('user')}</a>${mayPost() ? `<a class="b go" id="tadd" href="#/new">${ic('plus')}${t('add')}</a>` : ''}</div>`;
+  $('#top').innerHTML = `<div>${top ? '' : `<button class="ib" data-a="back" aria-label="${t('back')}">${ic('back')}</button>`}${top ? `<a class="logo" href="#/">${HB.market && !NAT && !liveAndroid ? '<img class="nx-mark" src="icon-192.png" width="40" height="40" alt="">' : ''}<span class="wordmark">Naxir<b>.az</b></span></a>` : `<h1>${esc(title || '')}</h1>`}<span id="links"><a href="#/"${on('')}>${t('home')}</a><a href="#/s?${qs(placeQ())}"${on('s')}>${t('search')}</a><a href="#/chats"${on('chats')}>${t('chats')}</a></span>${me && me.role !== 'user' ? `<a class="ib b" href="#/admin" aria-label="${t('admin')}">${ic('shield')}${dot(queue)}</a>` : ''}<button class="lb" data-a="look" aria-label="${t('look')}"><i></i>${lang.toUpperCase()}</button><a class="ib b shortcut" href="#/favs" aria-label="${t('favs')}">${ic('heart')}</a><a class="ib b" href="#/notes" aria-label="${t('notes')}">${ic('bell')}${dot(un.notes)}</a><a class="ib b" id="tme" href="#/me" aria-label="${t('me')}">${ic('user')}</a>${mayPost() ? `<a class="b go" id="tadd" href="#/new">${ic('plus')}${t('add')}</a>` : ''}</div>`;
   $('#nav').innerHTML = [['', 'home', 'home'], ['s', 'search', 'search'], ['new', 'plus', 'add'], ['chats', 'chat', 'chats'], ['me', 'user', 'me']].filter(x => x[0] !== 'new' || mayPost()).map(([k, i, n]) => `<a href="#/${k === 's' ? 's?' + qs(placeQ()) : k}" class="${r === k || (k === 's' && r === 'find') ? 'on' : ''}${k === 'new' ? ' add' : ''}">${ic(i)}${t(n)}${k === 'chats' ? dot(un.chats) : ''}</a>`).join(''); document.title = title ? title + ' | Naxir.az' : 'Naxir.az';
 }
 const mayPost = () => conf?.post !== 'admin' || (me && can(me.role, 'listings.act')); const needLogin = () => { if (me) return true; LS.set('next', location.hash); location.hash = '#/login'; toast(t('loginneed')); return false; };
@@ -298,7 +301,48 @@ function sharedSignIn(admin) {
   </section>`;
 }
 
+const liveAdmin = tab => ['overview','ads','queue'].includes(tab || 'overview');
+const liveTime = () => `<span class="nx-checked"><span>${adText('Yeniləndi','Обновлено')}</span> <time data-live-time></time></span>`;
+const refreshLabel = () => adText('Yenilə','Обновить');
+function publicationBadge(l) {
+  if (HB.market && l.needsPublication)
+    return `<span class="st pending">${adText('Açıq deyil','Не опубликовано')}</span>`;
+  if (HB.market && l.demo) return `<span class="st">${t('demo')}</span>`;
+  if (HB.market && l.status === 'active')
+    return `<span class="st active">${adText('Yayımda','Опубликовано')}</span>`;
+  return st(l.status);
+}
+function liveBar(page, l) {
+  if (!HB.market) return '';
+  const label = page === 'mine' ? t('mine') : adText('Elanlar','Объявления');
+  const intro = page === 'home' && me
+    ? `<a class="b nx-mine" data-live-mine href="#/mine">${ic('list')}${t('mine')}</a>`
+    : l ? publicationBadge(l) : `<strong>${label}</strong>`;
+  const hint = l?.needsPublication ? adText('Elan yalnız sizə və idarəçilərə görünür. Dərc üçün təsdiq lazımdır.','Объявление видно только автору и администрации. Для публикации нужно одобрение.')
+    : l?.status === 'pending' ? adText('Təsdiqdən sonra elan bazarda görünəcək.', 'После одобрения объявление появится на рынке.') : '';
+  return `<div class="nx-live">${intro}${liveTime()}
+     <button type="button" data-a="refreshAds" aria-label="${refreshLabel()}" title="${refreshLabel()}">${ic('refresh')}</button>
+     ${hint ? `<p>${hint}</p>` : ''}</div>`;
+}
+function approvalSetting(enabled) {
+  if (!HB.market) return `<p class="mut sm">${t('s_posth')}</p>`;
+  return `<div class="nx-approval">
+    <label class="c"><input type="checkbox" name="autoApprove"${enabled !== false ? ' checked' : ''} aria-describedby="nx-approval-help">
+      ${adText('Elanları avtomatik dərc et','Публиковать объявления автоматически')}</label>
+    <p class="mut sm" id="nx-approval-help">${adText(
+      'Adi elanlar dərhal dərc olunur. Şübhəli elanlar yoxlamaya göndərilir. Bu seçimi söndürsəniz, bütün yeni satıcı elanları yoxlamadan keçəcək.',
+      'Обычные объявления публикуются сразу, а подозрительные проходят проверку. Если отключить эту опцию, все новые объявления продавцов будут проходить проверку.')}</p>
+  </div>`;
+}
+function approvalNotice(enabled) {
+  if (!HB.market || typeof enabled !== 'boolean') return '';
+  return `<div class="nx-approval row w">
+    <strong>${enabled ? adText('Avtomatik dərc aktivdir','Автопубликация включена') : adText('Avtomatik dərc söndürülüb','Автопубликация отключена')}</strong>
+    ${me.role === 'superadmin' ? `<a class="b" href="#/admin/set">${t('a_set')}</a>` : ''}
+  </div>`;
+}
 function adminFrame(tabs, tab, content) {
+  const live = HB.market && liveAdmin(tab);
   const label = k => k === 'overview' ? adText('İcmal','Обзор') : t('a_' + k);
   const test = HB.market || HB.sharedTest ? adText('Onlayn sınaq','Онлайн-тест') : HB.privateTest ? adText('Şəxsi sınaq','Личный тест') : !server ? adText('Yerli sınaq','Локальный тест') : '';
   const link = ([k]) => `<a href="#/admin/${k}"${tab === k ? ' aria-current="page" class="on"' : ''}>${ic(nxIcons[k])}${label(k)}${k === 'queue' ? '<b data-queue>' + queue + '</b>' : ''}</a>`;
@@ -314,9 +358,9 @@ function adminFrame(tabs, tab, content) {
       <div class="nx-foot"><a class="nx-home" href="#/">${ic('home')}${adText('Sayta keç','На сайт')}${ic('expand')}</a>
       <div class="nx-id"><a href="#/me"><strong>${esc(me.name)}</strong><small>${t('r_' + me.role)}</small></a><button data-a="logout" title="${t('logout')}" aria-label="${t('logout')}">${ic('exit')}</button></div></div>
     </aside>
-    <section class="nx-main"><header class="nx-head"><div><h1>${label(tab)}</h1><small>${esc(today)}</small></div>
+    <section class="nx-main"><header class="nx-head"><div><h1>${label(tab)}</h1><small>${esc(today)}</small>${live ? liveTime() : ''}</div>
       ${test ? `<span class="nx-test">${test}</span>` : ''}
-      <button data-a="again" title="${t('renew')}" aria-label="${t('renew')}">${ic('refresh')}</button>
+      <button data-a="${live?'refreshAds':'again'}" title="${refreshLabel()}" aria-label="${refreshLabel()}">${ic('refresh')}</button>
       <button data-a="look" aria-label="${t('look')}">${lang.toUpperCase()}</button>
       <button class="nx-logout" data-a="logout" aria-label="${t('logout')}">${ic('exit')}</button>
     </header>${content}</section></div>`;
@@ -357,7 +401,7 @@ function adminOverview(d, listings) {
   <article class="nx-recent"><div class="nx-title"><h2>${adText('Son elanlar','Последние объявления')}</h2>${more('ads', t('all'))}</div>
     ${listings.items.slice(0,5).map(l => `<a class="nx-row" href="#/l/${esc(l.id)}">
       <span class="ph">${pic(l.img)}</span><div><strong>${esc(l.title)}</strong><small>${esc(city(l.region))}</small></div>
-      <span class="nx-owner">${esc(l.owner)}</span><b>${money(l)}</b><span class="st ${esc(l.status)}">${t('st_'+l.status)}</span>${ic('expand')}</a>`).join('') || `<p class="mut">${t('none')}</p>`}
+      <span class="nx-owner">${esc(l.owner)}</span><b>${money(l)}</b>${publicationBadge(l)}${ic('expand')}</a>`).join('') || `<p class="mut">${t('none')}</p>`}
   </article>`;
 }
 
@@ -375,10 +419,14 @@ let form = null; const V = {
   async ''() {
     const P = getP(), pq = placeQ(P), here = P.region || P.near;
     const [d, nr] = await Promise.all([api('GET', 'listings', {}), here ? api('GET', 'listings', geoQ(pq)) : null]);
-    const near = nr?.items.slice(0, 4) || [], displayed = new Set(near.map(x => x.id));
-    const vip = d.items.filter(l => l.vip && !displayed.has(l.id)).slice(0, 6);
+    // Real listings come first, even when the seeded examples have VIP badges.
+    const marketAds = l => !HB.market || !l.demo && !l.needsPublication;
+    const near = nr?.items.filter(marketAds).slice(0, 4) || [], displayed = new Set(near.map(x => x.id));
+    const unseen = l => marketAds(l) && !displayed.has(l.id);
+    const vip = d.items.filter(l => l.vip && unseen(l)).slice(0, 6);
     vip.forEach(l => displayed.add(l.id));
-    const fresh = d.items.filter(l => !displayed.has(l.id)).sort((a, b) => b.at - a.at).slice(0, 12);
+    const fresh = d.items.filter(unseen).sort((a, b) => b.at - a.at).slice(0, 12);
+    const samples = HB.market ? d.items.filter(l => l.demo) : [];
     const more = h => `<a class="see-all" href="${h}">${t('all')}${ic('down')}</a>`;
     const section = (title, items, href, style = 'grid') => items.length ? `<section class="market-section">
       <div class="section-line"><h2>${title}</h2>${more(href)}</div>
@@ -399,9 +447,11 @@ let form = null; const V = {
         <div class="section-line"><h2>${t('cats')}</h2>${more('#/find')}</div>
         <div class="gs">${groups().map(g => `<a href="#/s?${qs({ g: g.id, ...pq })}"><span class="ph">${gPic(g)}</span><b>${esc(gn(g))}</b></a>`).join('')}</div>
       </section>
+      ${liveBar('home')}
       ${here ? section(`${t('nearby')} · ${esc(placeT(P))}`, near, '#/s?' + qs(pq)) || `<section class="box"><h2>${t('nearby')} · ${esc(placeT(P))}</h2><p class="mut">${t('nonear')}</p><button data-a="place">${t('widen')}</button></section>` : ''}
       ${section(t('vipads'), vip, '#/s', 'featured')}
-      ${section(t('fresh'), fresh, '#/s?sort=new') || (vip.length || near.length ? '' : `${empty}${t('none')}</p>`)}
+      ${section(t('fresh'), fresh, '#/s?sort=new') || (vip.length || near.length || samples.length ? '' : `${empty}${t('none')}</p>`)}
+      ${section(adText('Nümunə elanlar','Примеры объявлений'), samples, '#/s')}
       ${meter.undecided() && (!me || me.role === 'user') ? consentUI() : ''}
       ${localNote()}
       <details class="guide"><summary>${t('how')}${ic('down')}</summary>
@@ -430,7 +480,7 @@ let form = null; const V = {
   async l([id]) {
     const l = await api('GET', 'listings/' + id, { ...geoQ(placeQ()), similar: '1' }), c = cat(l.cat), far = l.km != null ? `${l.km} ${t('km')}` : '', big = [['pin', city(l.region) + (far ? ', ' + far : '')], ['cal', ageT(l) || l.breed || cn(c)], ['scale', l.weight ? l.weight + ' ' + t('kg') : l.qty + ' ' + unit(l)]], pills = [[!c?.goods && l.vet && t('vet'), 'gr'], [l.x?.vacc && t('vaccd'), 'gr'], [l.x?.milk && `${l.x.milk} ${t('lday')} ${t('milkw')}`, 'bl'], [l.x?.preg && t('x_preg'), 'am'], [l.delivery && t('deliv'), 'bl'], [l.x?.swap && t('x_swap')], [l.neg && t('neg'), 'am']].filter(x => x[0]), F = facts(l), N = l.imgs.length;
     const sim = l.similar || [];
-    return [l.title, `${l.status !== 'active' ? `<p class="note r">${t('st_' + l.status)}${l.reason ? ': ' + esc(T['w_' + l.reason] ? t('w_' + l.reason) : l.reason) : ''}</p>` : ''}<div class="lay"><div><div class="gw"><div class="gal">${l.imgs.map(i => `<div class="ph">${pic(i, l.title)}</div>`).join('')}</div><span class="cnt">1/${N}</span><span class="gb"><button class="hrt" data-a="share" data-n="${esc(l.title)}" aria-label="${t('share')}">${ic('share')}</button><button class="hrt${favs.has(l.id) ? ' on' : ''}" data-a="fav" data-id="${esc(l.id)}" aria-label="${t('favs')}">${ic('heart')}</button></span>${l.vip ? `<span class="vip">${ic('crown')}${t('vip')}</span>` : ''}${N > 1 ? `<div class="ths">${l.imgs.map((i, n) => `<button data-a="th" data-n="${n}"${n ? '' : ' class="on"'} aria-label="${n + 1}">${pic(i)}</button>`).join('')}</div>` : ''}</div>${l.desc ? `<div class="box des"><h3>${t('desc')}</h3><p class="pre">${esc(l.desc)}</p><span class="mut sm">${day(l.at)}, ${l.views} ${t('views').toLowerCase()}</span></div>` : ''}${F.map(([k, a]) => `<div class="box fx"><h3>${t('sp_' + k)}</h3><dl>${a.map(([n, x]) => `<div><dt>${esc(n)}</dt><dd>${esc(x)}</dd></div>`).join('')}</dl></div>`).join('')}</div>
+    return [l.title, `${liveBar('detail',l)}${l.status !== 'active' && (!HB.market || l.reason) ? `<p class="note r">${t('st_' + l.status)}${l.reason ? ': ' + esc(T['w_' + l.reason] ? t('w_' + l.reason) : l.reason) : ''}</p>` : ''}<div class="lay"><div><div class="gw"><div class="gal">${l.imgs.map(i => `<div class="ph">${pic(i, l.title)}</div>`).join('')}</div><span class="cnt">1/${N}</span><span class="gb"><button class="hrt" data-a="share" data-n="${esc(l.title)}" aria-label="${t('share')}">${ic('share')}</button><button class="hrt${favs.has(l.id) ? ' on' : ''}" data-a="fav" data-id="${esc(l.id)}" aria-label="${t('favs')}">${ic('heart')}</button></span>${l.vip ? `<span class="vip">${ic('crown')}${t('vip')}</span>` : ''}${N > 1 ? `<div class="ths">${l.imgs.map((i, n) => `<button data-a="th" data-n="${n}"${n ? '' : ' class="on"'} aria-label="${n + 1}">${pic(i)}</button>`).join('')}</div>` : ''}</div>${l.desc ? `<div class="box des"><h3>${t('desc')}</h3><p class="pre">${esc(l.desc)}</p><span class="mut sm">${day(l.at)}, ${l.views} ${t('views').toLowerCase()}</span></div>` : ''}${F.map(([k, a]) => `<div class="box fx"><h3>${t('sp_' + k)}</h3><dl>${a.map(([n, x]) => `<div><dt>${esc(n)}</dt><dd>${esc(x)}</dd></div>`).join('')}</dl></div>`).join('')}</div>
     <div><div class="box"><h1>${esc(l.title)}</h1><span class="price">${money(l)}</span>${l.demo ? `<span class="st">${t('demo')}</span>` : ''}<div class="tl">${big.map(([i, x]) => `<div>${ic(i)}<span>${esc(x)}</span></div>`).join('')}</div>${pills.length ? `<div class="pls">${pills.map(([x, k]) => `<span class="${k || ''}">${ic('ok')}${esc(x)}</span>`).join('')}</div>` : ''}</div>
     <a class="box sel" href="#/u/${esc(l.uid)}">${ava(l.seller)}<span class="f" style="gap:1px"><b>${esc(l.seller?.name)}</b><span class="mut sm">${l.seller?.verified ? t('verified') : t('seller')}, ${l.seller?.n} ${t('found')}</span></span></a>${l.mine ? `<div class="act">${l.status === 'hidden' ? '' : `<a class="b go" href="#/edit/${esc(l.id)}">${t('edit')}</a>`}<a class="b" href="#/mine">${t('mine')}</a></div>` : l.demo ? `<p class="note">${t(server ? 'e_demo' : 'demoNotice')}</p>${server ? '' : `<a class="b go" href="#/chats">${ic('chat')}${t('tryChat')}</a>`}` : l.status === 'active' ? `<p class="note">${t('safe')}</p><div class="act stick">${HB.market || l.chatOnly ? '' : `<button data-a="phone" data-id="${esc(l.id)}">${ic('phone')}${t('call')}</button>`}<button class="go" data-a="msg" data-title="${esc(l.title)}" data-id="${esc(l.id)}">${ic('chat')}${t('write')}</button></div>` : ''}${l.mine ? '' : `<button class="lk" data-a="report" data-t="listing" data-id="${esc(l.id)}">${t('report')}</button>`}${l.flags && can(me?.role, 'listings.act') ? modBtns(l) : ''}</div></div>${sim.length ? `<section class="f"><h2>${t('sim')}</h2><div class="grid">${sim.map(cardH).join('')}</div></section>` : ''}`];
   },
@@ -443,7 +493,7 @@ let form = null; const V = {
     form = { id, imgs: [...l.imgs], pt: l.pt || null, own: !!l.mine };
     return [t('editad'), adForm(l)];
   },
-  async mine() { if (!needLogin()) return; const d = await api('GET', 'mine'); return [t('mine'), d.items.length ? `<div class="grid">${d.items.map(l => `<div class="li"><a href="#/l/${esc(l.id)}"><div class="ph">${pic(l.img, l.title)}</div><div>${st(l.status)}<b>${money(l)}</b><span class="t">${esc(l.title)}</span><small>${l.views} ${t('views').toLowerCase()}${HB.market ? '' : `, ${l.calls} ${t('calls')}`}</small>${l.reason ? `<small class="err">${esc(l.reason)}</small>` : ''}</div></a><div class="tx">${l.status !== 'hidden' ? `<a class="b" href="#/edit/${esc(l.id)}">${t('edit')}</a>` : ''}${l.status === 'active' ? `<button data-a="status" data-to="sold" data-id="${esc(l.id)}">${t('sold_b')}</button>` : ''}${['expired', 'sold'].includes(l.status) ? `<button data-a="status" data-to="renew" data-id="${esc(l.id)}">${t('renew')}</button>` : ''}<button class="red" data-a="delAd" data-id="${esc(l.id)}">${t('del')}</button></div></div>`).join('')}</div>` : `${empty}${t('none')}</p>${mayPost() ? `<a class="b go" href="#/new">${t('add')}</a>` : ''}`]; },
+  async mine() { if (!needLogin()) return; const d = await api('GET', 'mine'); return [t('mine'), liveBar('mine') + (d.items.length ? `<div class="grid">${d.items.map(l => `<div class="li"><a href="#/l/${esc(l.id)}"><div class="ph">${pic(l.img, l.title)}</div><div>${publicationBadge(l)}<b>${money(l)}</b><span class="t">${esc(l.title)}</span><small>${l.views} ${t('views').toLowerCase()}${HB.market ? '' : `, ${l.calls} ${t('calls')}`}</small>${l.reason ? `<small class="err">${esc(l.reason)}</small>` : ''}</div></a><div class="tx">${l.status !== 'hidden' ? `<a class="b" href="#/edit/${esc(l.id)}">${t('edit')}</a>` : ''}${l.status === 'active' ? `<button data-a="status" data-to="sold" data-id="${esc(l.id)}">${t('sold_b')}</button>` : ''}${['expired', 'sold'].includes(l.status) ? `<button data-a="status" data-to="renew" data-id="${esc(l.id)}">${t('renew')}</button>` : ''}<button class="red" data-a="delAd" data-id="${esc(l.id)}">${t('del')}</button></div></div>`).join('')}</div>` : `${empty}${t('none')}</p>${mayPost() ? `<a class="b go" href="#/new">${t('add')}</a>` : ''}`)]; },
   async favs() { if (!needLogin()) return; const d = await api('GET', 'favs'); favs = new Set(d.ids); return [t('favs'), d.items.length ? `<div class="grid">${d.items.map(cardH).join('')}</div>` : `${empty}${t('none')}</p>`]; },
   async chats() {
     if (!needLogin()) return;
@@ -546,12 +596,13 @@ let form = null; const V = {
   },
   async notes() { if (!needLogin()) return; const d = await api('GET', 'notes'); if (un.notes) { await api('POST', 'notes'); un.notes = 0; } return [t('notes'), d.items.length ? `<div class="lst">${d.items.map(n => `<a href="${n.k === 'queue' ? '#/admin/queue' : n.ref ? '#/l/' + esc(n.ref) : '#/notes'}"><span class="g${n.read ? '' : ' un'}"><span>${t('n_' + n.k)}</span><span class="mut sm">${esc(T['w_' + n.txt] ? t('w_' + n.txt) : n.txt)}</span></span><small class="mut">${day(n.at)}</small></a>`).join('')}</div>` : `${empty}${t('none')}</p>`]; },
   async me() {
-    const common = `<div class="box f">${look()}</div>${consentUI()}<div class="lst"><a href="#/rules">${t('rules')}</a><a href="#/privacy">${t('priv')}</a>${HB.web ? '' : `<a href="#/server">${t('server')}</a>`}${conf.support ? `<span>${t('s_sup')}: ${esc(conf.support)}</span>` : ''}</div>`;
+    const updates = liveAndroid ? `<div class="lst"><a data-update href="https://topmuslimtraders-ai.github.io/naxir-az/check-update">${ic('time')} ${adText('Yeniləmələri yoxla','Проверить обновления')} <small class="mut">v${esc(liveAndroid)}</small></a></div>` : '';
+    const common = `${updates}<div class="box f">${look()}</div>${consentUI()}<div class="lst"><a href="#/rules">${t('rules')}</a><a href="#/privacy">${t('priv')}</a>${HB.web ? '' : `<a href="#/server">${t('server')}</a>`}${conf.support ? `<span>${t('s_sup')}: ${esc(conf.support)}</span>` : ''}</div>`;
     if (HB.market && !me) return [t('me'), `<div class="narrow f">
       <div class="box f"><h2>${adText('Heyvan bazarı','Рынок животных')}</h2>
       <p class="mut">${adText('Elan vermək və yazışmaq üçün telefon nömrənizlə hesab yaradın və ya daxil olun.', 'Чтобы размещать объявления и общаться, зарегистрируйтесь по номеру телефона или войдите.')}</p>
       <div class="nx-join"><a class="b go" href="#/register">${t('reg')}</a><a class="b" href="#/login">${t('login')}</a></div></div>${common}
-      ${NAT ? '' : `<a class="b" href="#/admin">${ic('shield')}${t('admin')}</a>`}</div>`];
+      ${NAT || liveAndroid ? '' : `<a class="b" href="#/admin">${ic('shield')}${t('admin')}</a>`}</div>`];
     if (!me) return [t('me'), `<div class="narrow f">${localNote()}${!server || HB.privateTest ? `<a class="b" href="#/admin">${ic('shield')}${t('admin')}</a>` : ''}<div class="act"><a class="b go" href="#/login">${t('login')}</a><a class="b" href="#/register">${t('reg')}</a></div>${common}</div>`];
     const s = (await api('GET', 'searches')).items;
     return [t('me'), `<div class="narrow f">${localNote()}<div class="box sel">${ava(me, 'big')}<span class="f" style="gap:4px"><h1>${esc(me.name)}</h1><span class="mut">${esc(me.phone)}</span>${me.role !== 'user' ? `<span class="st active">${t('r_' + me.role)}</span>` : ''}</span></div>${me.role !== 'user' ? `<a class="b go" href="#/admin">${ic('shield')}${t('admin')}${queue ? ` (${queue})` : ''}</a>` : ''}<div class="lst"><a href="#/mine">${t('mine')}</a><a href="#/favs">${t('favs')}</a><a href="#/notes">${t('notes')}</a></div>${s.length ? `<h3>${t('searches')}</h3><div class="lst">${s.map(x => `<span><a class="g" href="#/s?${qs(x.q)}">${esc([x.q.q, x.q.cat && cn(cat(x.q.cat)), x.q.g && !x.q.cat && gn(GROUPS.find(g => g.id === x.q.g)), x.q.breed, x.q.delivery && t('deliv'), x.q.neg && t('neg'), x.q.swap && t('x_swap'), x.q.vet && t('withVet'), x.q.region && city(x.q.region), x.q.km && x.q.km + ' ' + t('km'), x.q.min || x.q.max ? `${x.q.min || 0}-${x.q.max || '...'} ₼` : ''].filter(Boolean).join(', ') || t('all'))}</a><button class="ib" data-a="delS" data-id="${esc(x.id)}" aria-label="${t('del')}">${ic('x')}</button></span>`).join('')}</div>` : ''}<form class="box" data-f="me">${upl('av', t('avatar'), me.av, 'rnd')}${inp('name', t('name'), 'maxlength="50" required', me.name)}<label>${t('region')}<select name="region">${opts(cityO(), me.region, t('choose'))}</select></label>${HB.market ? '' : chk('wa', t('hasWa'), me.wa)}${chk('farm', t('farm'), me.farm)}<button class="go">${t('save')}</button></form>${common}<div class="lst"><button data-a="chpass">${t('chpass')}</button><button data-a="logout">${t('logout')}</button><button class="red" data-a="delMe">${t('delacc')}</button></div></div>`];
@@ -622,7 +673,7 @@ let form = null; const V = {
         ${l.reason && ['hidden','rejected'].includes(l.status) ? `<p class="sm">${t('why')} · ${esc(l.reason)}</p>` : ''}
         ${modBtns(l)}</div>`).join('');
       const blank = review && !+q.page ? adText('Yoxlama gözləyən elan yoxdur','Нет объявлений на проверке') : t('none');
-      h = `${sb}${filters}<div class="row nx-count"><strong>${nf(d.total)} ${t('found')}</strong>${action}</div>
+      h = `${review ? approvalNotice(d.autoApprove) : ''}${sb}${filters}<div class="row nx-count"><strong>${nf(d.total)} ${t('found')}</strong>${action}</div>
         ${cards || noItems('shield',blank)}${pg(d)}`;
     }
     if (tab === 'users') {
@@ -641,7 +692,10 @@ let form = null; const V = {
     if (tab === 'reports') { const d = await api('GET', 'admin/reports'); h = d.items.map(x => `<div class="box"><div class="row"><a href="#/${x.type === 'user' ? 'u' : 'l'}/${esc(x.target)}"><b>${esc(x.name)}</b></a><span class="st f">${t('w_' + x.why)}</span></div>${x.text ? `<p class="pre">${esc(x.text)}</p>` : ''}${x.img ? `<img class="pf" ${privateImage(x.img)} alt="${t('proof')}" data-a="zoom">` : ''}<span class="mut sm">${esc(x.who)}, ${day(x.at)}</span>${can(me.role, 'reports.act') ? `<div class="row w"><button data-a="rep" data-act="close" data-id="${esc(x.id)}">${t('dism')}</button>${x.type === 'listing' ? `<button class="red" data-a="rep" data-act="hide" data-id="${esc(x.id)}">${t('hidead')}</button>` : ''}</div>` : ''}</div>`).join('') || noItems('flag',adText('Açıq şikayət yoxdur','Нет открытых жалоб')); }
     if (tab === 'cats') { const d = await api('GET', 'admin/cats'); V.cats = d.items; h = `<div class="lst">${d.items.map(c => `<button data-a="cat" data-id="${esc(c.id)}"><span class="ph">${catPic(c)}</span><span class="g">${esc(cn(c))}</span>${c.off ? `<span class="st f">${t('hidden_c')}</span>` : ''}</button>`).join('')}</div><button class="go" data-a="cat">${ic('plus')}${t('cat')}</button>`; }
     if (tab === 'log') { const d = await api('GET', 'admin/audit'); h = !d.items.length ? noItems('time',t('none')) : `<div class="lst">${d.items.map(x => `<span><span class="g"><span>${esc(x.act)}: ${esc(x.txt)}</span><span class="mut sm">${esc(x.who)}, ${new Date(x.at).toLocaleString('ru')}</span></span></span>`).join('')}</div>`; }
-    if (tab === 'set') { const s = await api('GET', 'admin/settings'), n = (k, l) => inp(k, t(l), `type="number" min="1" max="${k === 'days' ? 365 : 1000}" required`, s[k]); h = `<form class="box narrow" data-f="set">${upl('hero', t('heroimg'), s.hero, 'wide')}<label>${t('deftheme')}<select name="theme">${opts(THEMES.map(k => [k, t('c_' + k)]), s.theme)}</select></label><label>${t('s_post')}<select name="post">${opts([['all', t('post_all')], ['admin', t('post_admin')]], s.post)}</select></label><p class="mut sm">${t('s_posth')}</p>${n('perDay', 's_day')}${n('days', 's_days')}${inp('support', t('s_sup'), 'maxlength="80"', s.support)}<label>${t('s_ban')}<textarea name="banned">${esc(s.banned.join('\n'))}</textarea></label><label>${t('s_prot')}<textarea name="protectedSpecies">${esc(s.protectedSpecies.join('\n'))}</textarea></label><button class="go">${t('save')}</button></form>${server && !HB.privateTest && !HB.sharedTest && !HB.market ? `<div class="box narrow"><h3>${t('bk')}</h3><p class="mut sm">${t('bkh')}</p>${HB.web && !NAT ? `<button data-a="bk">${t('bkb')}</button>` : `<p class="sm">${esc(server)}/admin</p>`}</div>` : ''}`; }
+    if (tab === 'set') { const s = await api('GET', 'admin/settings'), n = (k, l) => inp(k, t(l), `type="number" min="1" max="${k === 'days' ? 365 : 1000}" required`, s[k]); h = `<form class="box narrow" data-f="set">${upl('hero', t('heroimg'), s.hero, 'wide')}<label>${t('deftheme')}<select name="theme">${opts(THEMES.map(k => [k, t('c_' + k)]), s.theme)}</select></label><label>${t('s_post')}<select name="post">${opts([
+        ['all', HB.market ? adText('Qeydiyyatdan keçən hər kəs','Все зарегистрированные пользователи') : t('post_all')],
+        ['admin', t('post_admin')]
+      ], s.post)}</select></label>${approvalSetting(s.autoApprove)}${n('perDay', 's_day')}${n('days', 's_days')}${inp('support', t('s_sup'), 'maxlength="80"', s.support)}<label>${t('s_ban')}<textarea name="banned">${esc(s.banned.join('\n'))}</textarea></label><label>${t('s_prot')}<textarea name="protectedSpecies">${esc(s.protectedSpecies.join('\n'))}</textarea></label><button class="go">${t('save')}</button></form>${server && !HB.privateTest && !HB.sharedTest && !HB.market ? `<div class="box narrow"><h3>${t('bk')}</h3><p class="mut sm">${t('bkh')}</p>${HB.web && !NAT ? `<button data-a="bk">${t('bkb')}</button>` : `<p class="sm">${esc(server)}/admin</p>`}</div>` : ''}`; }
     return [t('admin'), adminFrame(tabs, tab, h)];
   },
 };
@@ -805,7 +859,7 @@ function appendMessage(f, m) {
   if (box.childElementCount > 200) removeBubble(box.firstElementChild);
   endOfChat();
 }
-const modBtns = l => { const B = (a, n, c) => `<button class="${c || ''}" data-a="mod" data-act="${a}" data-id="${esc(l.id)}">${t(n)}</button>`; return `<div class="f"><div class="row w">${st(l.status)}${(l.flags || []).map(f => `<span class="st f">${t('fl_' + f)}</span>`).join('')}</div>${can(me.role, 'listings.act') ? `<div class="row w">${l.status !== 'active' || l.needsPublication ? B('approve', 'approve', 'go') : ''}${l.status === 'pending' ? B('reject', 'reject') : ''}${l.status === 'active' ? B('hide', 'hide') : ''}${can(me.role, 'vip') && l.status === 'active' ? B('vip', 'vip') : ''}${l.demo ? '' : `<a class="b" href="#/edit/${esc(l.id)}">${t('edit')}</a>`}${B('delete', 'del', 'red')}</div>` : ''}</div>`; };
+const modBtns = l => { const B = (a, n, c) => `<button class="${c || ''}" data-a="mod" data-act="${a}" data-id="${esc(l.id)}">${t(n)}</button>`; return `<div class="f"><div class="row w">${publicationBadge(l)}${(l.flags || []).map(f => `<span class="st f">${t('fl_' + f)}</span>`).join('')}</div>${can(me.role, 'listings.act') ? `<div class="row w">${l.status !== 'active' || l.needsPublication ? B('approve', 'approve', 'go') : ''}${l.status === 'pending' ? B('reject', 'reject') : ''}${l.status === 'active' ? B('hide', 'hide') : ''}${can(me.role, 'vip') && l.status === 'active' ? B('vip', 'vip') : ''}${l.demo ? '' : `<a class="b" href="#/edit/${esc(l.id)}">${t('edit')}</a>`}${B('delete', 'del', 'red')}</div>` : ''}</div>`; };
 const qs = o => new URLSearchParams(Object.entries(o).filter(([, x]) => x !== '' && x != null && x !== false && x !== 0).map(([k, x]) => [k, x === true ? '1' : x])).toString();
 // New ads have a private, local text draft. Never persist coordinates, images or credentials here.
 const adText = (az, ru) => lang === 'ru' ? ru : az;
@@ -926,6 +980,7 @@ function adForm(l) {
       </details>
     </section>
     <p class="err" role="alert"></p>
+    ${HB.market && me?.role === 'user' ? `<p class="mut sm">${adText('Dərc statusunu “Elanlarım” bölməsində görə bilərsiniz.', 'Статус публикации появится в разделе «Мои объявления».')}</p>` : ''}
     <button class="go">${t(form.id ? 'save' : 'send')}</button>
     ${form.id ? '' : `<small class="ad-save-hint">${adText('Mətn 7 günədək və ya hesabdan çıxanadək saxlanır. Səhifəni yeniləsəniz, şəkilləri və yeri yenidən əlavə edin.', 'Текст хранится до 7 дней или до выхода из аккаунта. После перезагрузки страницы добавьте фотографии и геопозицию заново.')}</small>`}
     ${localNote()}
@@ -1001,7 +1056,8 @@ function pics(changed = false) {
 /* rasm telefonning o'zida kichraytiriladi va qayta kodlanadi (joylashuv ma'lumoti ham shunda yo'qoladi) */
 async function shrink(f) { const u = URL.createObjectURL(f); try { const im = new Image(); im.src = u; await im.decode(); const k = Math.min(1, 1400 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.max(1, im.naturalWidth * k | 0); c.height = Math.max(1, im.naturalHeight * k | 0); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', .82); } finally { URL.revokeObjectURL(u); } }
 
-const busy = async (b, f) => { if (b?.disabled) return; if (b) b.disabled = true; try { return await f(); } catch (e) { if (e?.code === 'stale') return; if (!e?.code) console.error(e); const er = b?.closest('form')?.querySelector('.err'); if (er) { er.textContent = errT(e); er.scrollIntoView({ block: 'center' }); } else toast(errT(e)); if (e?.code === 'login') { if ((HB.sharedTest || HB.market && cur().r === 'admin') && !token) return show(); if (!HB.sharedTest) needLogin(); } } finally { if (b) b.disabled = false; } };
+let inAction = 0, lastInteraction = 0;
+const busy = async (b, f) => { if (b?.disabled) return; inAction++; if (b) b.disabled = true; try { return await f(); } catch (e) { if (e?.code === 'stale') return; if (!e?.code) console.error(e); const er = b?.closest('form')?.querySelector('.err'); if (er) { er.textContent = errT(e); er.scrollIntoView({ block: 'center' }); } else toast(errT(e)); if (e?.code === 'login') { if ((HB.sharedTest || HB.market && cur().r === 'admin') && !token) return show(); if (!HB.sharedTest) needLogin(); } } finally { inAction--; if (b) b.disabled = false; } };
 const searchKeys = new Set(['q', 'g', 'cat', 'region', 'near', 'km', 'min', 'max', 'breed', 'sex', 'sort', 'use', 'vet', 'preg', 'seller', 'delivery','neg','swap']);
 const cur = () => {
   const [p, search] = location.hash.slice(2).split('?'), [r, ...a] = p.split('/');
@@ -1010,8 +1066,46 @@ const cur = () => {
   if (q.near && !LS.get('pt')) { delete q.near; delete q.km; }
   return { r, a, q };
 };
-async function show(keep, alreadySynced = false) {
-  const g = ++gen, y = scrollY;
+// Only refresh stable read-only views. Check again after the network reply:
+// a seller may already be typing, scrolling or navigating elsewhere.
+let livePage = null;
+function canRefresh(page, manual) {
+  if (page !== livePage || page.hash !== location.hash || document.hidden || $('#dlg').open ||
+      inAction > (manual ? 1 : 0) || document.activeElement?.matches?.('input,textarea,select,[contenteditable]') ||
+      $('.guide[open]') || $('[data-f=find] [name=q]')?.value ||
+      $('[data-f=aq] input')?.value !== undefined && $('[data-f=aq] input').value !== (cur().q.q || '')) return false;
+  return manual || (Date.now() - lastInteraction >= 1800 && !$('.gal')?.scrollLeft &&
+    !$('.featured')?.scrollLeft && !$('.gs')?.scrollLeft);
+}
+function stamp(page, failed = false) {
+  page.checked = Date.now();
+  const time = $('[data-live-time]');
+  if (!time) return;
+  time.textContent = failed ? adText('Bağlantı yoxdur','Нет связи') : hm(page.checked);
+  time.parentElement.classList.toggle('nx-failed', failed);
+}
+async function refreshMarket(source) {
+  const page = livePage, manual = source === 'manual';
+  if (!page || page.pending) return;
+  const wait = source === 'resume' ? 4000 : page.home ? 55000 : 22000;
+  if (!manual && Date.now() - page.checked < wait) return;
+  if (!canRefresh(page, manual)) return;
+  page.pending = true;
+  const button = $('[data-a=refreshAds]');
+  button?.setAttribute('aria-busy','true');
+  try { await show(1, true, {page, manual}); }
+  finally { page.pending = false; button?.removeAttribute('aria-busy'); }
+}
+if (HB.market) {
+  for (const event of ['scroll','input','pointerdown','keydown']) {
+    addEventListener(event, () => { lastInteraction = Date.now(); }, {capture:true, passive:true});
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshMarket('resume'); });
+  addEventListener('online', () => refreshMarket('resume'));
+}
+async function show(keep, alreadySynced = false, refresh = null) {
+  if (!refresh) livePage = null;
+  const g = refresh ? gen : ++gen, y = scrollY;
   clearInterval(timer);
   const { r, a, q } = cur();
   const draft = keep && $('[data-f=find] [name=q]')?.value;
@@ -1036,13 +1130,28 @@ async function show(keep, alreadySynced = false) {
     }
     if (HB.market && !me && LS.get('next')) LS.set('next', '');
     if ((HB.sharedTest || HB.market) && ['login','register','server'].includes(r)) return navigate('#/');
-    if (r !== 'server' && (!conf || !r)) conf = await api('GET', 'config');
+    if (r !== 'server' && (!conf || !r && (!refresh || refresh.manual))) {
+      const settings = await api('GET', 'config');
+      if (g !== gen) return;
+      conf = settings;
+    }
     if (g !== gen) return;
     const f = Object.prototype.hasOwnProperty.call(V, r) && typeof V[r] === 'function' ? V[r] : V[''];
     const x = await f(a, q);
     if (g !== gen || !x) return;
+    const live = HB.market && (['', 'mine', 'l'].includes(r) || r === 'admin' && me?.role !== 'user' && liveAdmin(a[0]));
+    if (refresh) {
+      if (!canRefresh(refresh.page, refresh.manual)) return;
+      if (refresh.manual) toast(adText('Yeniləndi','Обновлено'));
+      // Keep photo object URLs, focus, scroll and gallery state if the data is unchanged.
+      if (refresh.page.html === x[1]) return stamp(refresh.page);
+    }
     releasePrivatePhotos();
     v.innerHTML = x[1];
+    if (live) {
+      livePage = { hash:location.hash, html:x[1], home:!r };
+      stamp(livePage);
+    }
     if (!r || r === 's') searchHints();
     readPhotos(v);
     window.hbScene?.(r, keep, !!me);
@@ -1050,7 +1159,14 @@ async function show(keep, alreadySynced = false) {
     if (r !== 'admin' || !can(me?.role, 'analytics') || (a[0] && a[0] !== 'analytics')) lastReport = null;
     if (draft && $('[data-f=find] [name=q]')) $('[data-f=find] [name=q]').value = draft;
     paint(); chrome(x[0]); for (const o of v.querySelectorAll('.chips .on')) o.parentElement.scrollLeft = Math.max(0, o.offsetLeft - o.parentElement.offsetLeft - 100); if (form && (r === 'new' || r === 'edit')) { pics();  } if (r !== 'chat') scrollTo(0, keep ? y : 0); }
-  catch (e) { if (g !== gen) return; if (!e?.code) console.error(e); chrome(''); v.innerHTML = `<p class="wait">${esc(errT(e || {}))}</p><button data-a="again">${t('renew')}</button>${!HB.web && server ? `<a class="b" href="#/server">${t('server')}</a>` : ''}`; if (e?.code === 'login') { if ((HB.sharedTest || HB.market && r === 'admin') && !token) return show(); if (!HB.sharedTest) needLogin(); } }
+  catch (e) { if (g !== gen) return;
+    if (refresh && e?.code === 'net' && livePage === refresh.page) {
+      stamp(livePage, true);
+      if (refresh.manual) toast(errT(e));
+      return;
+    }
+    livePage = null;
+    if (!e?.code) console.error(e); chrome(''); v.innerHTML = `<p class="wait">${esc(errT(e || {}))}</p><button data-a="again">${t('renew')}</button>${!HB.web && server ? `<a class="b" href="#/server">${t('server')}</a>` : ''}`; if (e?.code === 'login') { if ((HB.sharedTest || HB.market && r === 'admin') && !token) return show(); if (!HB.sharedTest) needLogin(); } }
 }
 /* til yoki rang almashganda: yozib turgan forma o'chib ketmasin */
 async function restyle() { paint(); const l = $('#look'), keep = $('[data-f=ad]') && val($('[data-f=ad]')), pk = form; if (l) { l.innerHTML = look(); $('#dlg [data-x]').textContent = t('close'); $('#dlg h2').textContent = t('look'); } await show(1); const f = $('[data-f=ad]'); if (keep && f && pk && (!pk.key || pk.key === adKey())) { form = pk; pics();  if (keep.cat) catCh(keep.cat); f.dataset.sex = keep.sex; if (form.pt) { $('#mypt').lastChild.textContent = t('ptok'); $('[data-a=removePoint]').hidden = false; } for (const e of f.elements) if (e.name in keep) e.type === 'checkbox' ? e.checked = keep[e.name] : e.value = keep[e.name]; adProgress(f); } }
@@ -1058,6 +1174,7 @@ const catCh = id => { const k = cat(id), f = $('[data-f=ad]'), o = val(f), x = {
 const after = () => { const n = LS.get('next'); LS.set('next', ''); navigate(n && !/^#\/(login|register)/.test(n) ? n : '#/me'); };
 const pickP = r => r.region === 'me' ? { near: 'me', km: +r.km || 10 } : r.region ? { region: r.region, km: +r.km || 0 } : {};
 const A = {
+  refreshAds() { return refreshMarket('manual'); },
   memberPassword(b) {
     const field = $('#nx-password'), reveal = field.type === 'password';
     field.type = reveal ? 'text' : 'password';
@@ -1293,7 +1410,9 @@ const F = {
       const d = await api(fm.id ? 'PATCH' : 'POST', 'listings' + (fm.id ? '/' + fm.id : ''), b);
       if (fm.key && (!form || form === fm || form.key !== fm.key || form.draft === false)) dropAdDraft(fm.key);
       if (!f.isConnected || fm !== form) return;
-      toast(t(fm.own === false ? 'saved' : d.status === 'active' ? 'sent_a' : 'sent_p'));
+      const autoPublished = HB.market && !fm.id && me?.role === 'user' && d.status === 'active';
+      toast(autoPublished ? adText('Elan avtomatik dərc edildi','Объявление опубликовано автоматически')
+        : t(fm.own === false ? 'saved' : d.status === 'active' ? 'sent_a' : 'sent_p'));
       await sync();
       if (f.isConnected && fm === form) location.hash = fm.own === false ? '#/l/' + fm.id : '#/mine';
     } finally {
@@ -1414,15 +1533,17 @@ paint();
   if (!gen) await show(false, true);
 })();
 setInterval(async () => {
-  if (!me || document.hidden) return;
+  if (document.hidden) return;
+  if (!me) return refreshMarket('poll');
   const old = [un.notes, un.chats, queue].join(), role = me.role, g = gen;
   await sync();
   if (g !== gen) return;
   if (!me || role !== me.role) return show(1);
   if (old !== [un.notes, un.chats, queue].join()) {
-    if ((HB.sharedTest || HB.market) && cur().r === 'admin' && (!cur().a[0] || ['overview','queue'].includes(cur().a[0])) && !$('#dlg').open) return show(1);
+    if (HB.sharedTest && cur().r === 'admin' && (!cur().a[0] || ['overview','queue'].includes(cur().a[0])) && !$('#dlg').open) return show(1);
     const counter = v.querySelector('[data-queue]');
     if (counter) counter.textContent = queue;
     chrome($('#top h1')?.textContent);
   }
+  await refreshMarket('poll');
 }, 25000);
