@@ -498,8 +498,8 @@ body:has(.nx-member) :is(#top,#nav) { display:none }
 .nx-choice a[aria-current] { background:var(--card); color:var(--ink); box-shadow:0 2px 5px #10211a20; font-weight:650 }
 .nx-member :is(.nx-number,.nx-password) { display:grid; position:relative; gap:5px }
 .nx-member input:not([type=checkbox]) { background:var(--bg); box-shadow:inset 0 0 0 1px #61806c13; min-height:50px }
-.nx-member input:is(#nx-phone,#nx-password) { padding-inline-end:58px }
-.nx-member :is(.nx-number,.nx-password) button { position:absolute; inset:auto 3px 3px auto; min-height:44px; width:46px; padding:0; background:transparent; border:none; color:var(--mute); font-size:13px }
+.nx-member input#nx-password { padding-inline-end:58px }
+.nx-member .nx-password button { position:absolute; inset:auto 3px 3px auto; min-height:44px; width:46px; padding:0; background:transparent; border:none; color:var(--mute); font-size:13px }
 .nx-member .nx-password [aria-pressed=true] { background:var(--soft); color:var(--lnk) }
 .nx-member .nx-agree { display:flex; align-items:center; gap:10px; min-height:44px }
 .nx-member .nx-agree label { font-weight:400; font-size:14px; cursor:pointer }
@@ -508,8 +508,7 @@ body:has(.nx-member) :is(#top,#nav) { display:none }
 .nx-member .err:empty { display:none }
 .nx-member .err { font-size:14px; line-height:1.45; scroll-margin-block:20px }
 .nx-member [aria-invalid=true] { outline:2px solid var(--bad); outline-offset:1px }
-.nx-member .nx-recover,.nx-switch { color:var(--lnk); background:var(--soft); min-height:46px; font-weight:500 }
-.nx-switch { width:100%; display:flex; gap:8px; align-items:center; justify-content:center }
+.nx-member .nx-recover { color:var(--lnk); background:var(--soft); min-height:46px; font-weight:500 }
 .nx-member .go { min-height:50px; font-weight:600 }
 .nx-member .nx-note { font-size:13px; text-align:center; margin:0 }
 .nx-return { display:flex; justify-content:center; align-items:center; gap:5px; min-height:44px; font-size:14px; font-weight:500 }

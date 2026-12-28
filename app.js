@@ -1,5 +1,5 @@
-import { periodOf, makeMeter, insights, selectDay, saveCSV } from './insights.js?v=c86ae8546fc303fd';
-import { phoneOf, validMarketPhone, can, ROLES, THEMES, GROUPS, SPECS, specsFor, optsOf, fold, CITIES, KMS, nearest, distKm } from './core.js?v=c86ae8546fc303fd'; import { T, RULES, PRIV } from './i18n.js?v=c86ae8546fc303fd';
+import { periodOf, makeMeter, insights, selectDay, saveCSV } from './insights.js?v=e2434b72472b5720';
+import { phoneOf, validMarketPhone, can, ROLES, THEMES, GROUPS, SPECS, specsFor, optsOf, fold, CITIES, KMS, nearest, distKm } from './core.js?v=e2434b72472b5720'; import { T, RULES, PRIV } from './i18n.js?v=e2434b72472b5720';
 const $ = s => document.querySelector(s), v = $('#v'), esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const fallback = new Map();
 const LS = {
@@ -25,7 +25,17 @@ function screenEvent(route, returning = false) {
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden && !meter.undecided()) screenEvent(cur().r, true);
 });
-let token = LS.get('sessionOrigin') === sessionOrigin() ? LS.get('token') : '';
+// The public shop never reads the web console's token, even in the same browser.
+const inApp = HB.market && !!(NAT || liveAndroid || HB.platform === 'ios' || HB.platform === 'android'
+  || new URLSearchParams(location.search || '').get('app') === 'android'
+  || /; wv\)/i.test(window.navigator?.userAgent || ''));
+const staffPage = false;
+const signInKey = key => staffPage ? 'staff-' + key : key;
+const validSession = user => !HB.market || (staffPage
+  ? !!user && user.role !== 'user' && ROLES.includes(user.role)
+  : user?.role === 'user');
+const marketHome = staffPage ? './' : '#/';
+let token = LS.get(signInKey('sessionOrigin')) === sessionOrigin() ? LS.get(signInKey('token')) : '';
 let me = null, conf = null, favs = new Set(), un = { notes: 0, chats: 0 }, queue = 0, core = null, gen = 0, timer = 0, memoryOnly = false;
 function clearSession({ keepTextDraft = false } = {}) {
   compareIds.clear();
@@ -39,7 +49,7 @@ function clearSession({ keepTextDraft = false } = {}) {
   lastReport = null;
   if (HB.sharedTest || HB.market) conf = null;
   token = ''; me = null; favs.clear(); un = { notes: 0, chats: 0 }; queue = 0;
-  LS.set('token', ''); LS.set('sessionOrigin', ''); LS.set('next', '');
+  LS.set(signInKey('token'), ''); LS.set(signInKey('sessionOrigin'), ''); LS.set(signInKey('next'), '');
 }
 const root = document.documentElement, paint = () => { const x = LS.get('theme'); root.dataset.c = THEMES.includes(x) ? x : conf?.theme || 'orange'; root.dataset.t = LS.get('dark') === '1' || (!LS.get('dark') && matchMedia('(prefers-color-scheme:dark)').matches) ? 'dark' : ''; root.lang = lang; };
 const t = k => T[k]?.[LANGS.indexOf(lang)] ?? k, L = () => LANGS.indexOf(lang);
@@ -52,18 +62,29 @@ const errT = e => t(T['e_' + e.code] ? 'e_' + e.code : 'e_other');
 
 /* ---- ma'lumot: server yoki telefonning o'zi ---- */
 async function api(m, path, body) {
+  if (HB.market && !staffPage && /^admin(?:\/|$)/.test(path)) throw {code:'forbidden'};
   const host = server, auth = token;
   let r;
   { const q = m === 'GET' && body ? '?' + new URLSearchParams(Object.entries(body).filter(([, x]) => x !== '' && x != null && x !== false).map(([k, x]) => [k, x === true ? '1' : x])) : ''; try { const f = await fetch(server + '/api/v1/' + path + q, { method: m, headers: { ...(m !== 'GET' && meter.enabled() && { 'X-HB-Analytics': '1' }), ...(token && { Authorization: 'Bearer ' + token }), ...(m !== 'GET' && { 'Content-Type': 'application/json' }) }, body: m === 'GET' ? undefined : JSON.stringify(body || {}), signal: AbortSignal.timeout?.(30000) }); r = { status: f.status, data: await f.json() }; } catch { throw Object.assign(new Error('net'), { code: 'net' }); } }
   if (host !== server || auth !== token) throw { code: 'stale' };
   if (r.status >= 400) { if ((r.status === 401 && r.data.error === 'login') || r.data.error === 'blocked') clearSession(); throw Object.assign(new Error(r.data.error), { code: r.data.error }); } return r.data;
 }
-async function sync() { if (!token) { me = null; un = { notes: 0, chats: 0 }; queue = 0; return; } try { const d = await api('GET', 'me'); me = d.me; un = d.unread; queue = d.queue; } catch (e) { if (e.code === 'blocked' || e.code === 'login') me = null; } }
+async function sync() {
+  if (!token) { me = null; un = { notes: 0, chats: 0 }; queue = 0; return; }
+  try {
+    const d = await api('GET', 'me');
+    if (!validSession(d.me)) { clearSession({keepTextDraft:true}); return; }
+    me = d.me; un = d.unread; queue = d.queue;
+  } catch (e) {
+    if (e.code === 'blocked' || e.code === 'login') me = null;
+  }
+}
 const enter = async d => {
+  if (!validSession(d.me)) throw {code:'bad_login'};
   chatDrafts.clear();
   compareIds.clear();
   token = d.token; me = d.me; favs.clear();
-  LS.set('sessionOrigin', sessionOrigin()); LS.set('token', token);
+  LS.set(signInKey('sessionOrigin'), sessionOrigin()); LS.set(signInKey('token'), token);
   await sync();
   if (token) try { favs = new Set((await api('GET', 'favs')).ids); } catch (e) { if (e.code !== 'net') throw e; }
 };
@@ -132,7 +153,7 @@ function chrome(title) {
   $('#top').innerHTML = `<div>${top ? '' : `<button class="ib" data-a="back" aria-label="${t('back')}">${ic('back')}</button>`}${top ? `<a class="logo" href="#/">${HB.market && !NAT && !liveAndroid ? '<img class="nx-mark" src="icon-192.png" width="40" height="40" alt="">' : ''}<span class="wordmark">Naxir<b>.az</b></span></a>` : `<h1>${esc(title || '')}</h1>`}<span id="links"><a href="#/"${on('')}>${t('home')}</a><a href="#/s?${qs(placeQ())}"${on('s')}>${t('search')}</a><a href="#/chats"${on('chats')}>${t('chats')}</a></span>${me && me.role !== 'user' ? `<a class="ib b" href="#/admin" aria-label="${t('admin')}">${ic('shield')}${dot(queue)}</a>` : ''}<button class="lb" data-a="look" aria-label="${t('look')}"><i></i>${lang.toUpperCase()}</button><a class="ib b shortcut" href="#/favs" aria-label="${t('favs')}">${ic('heart')}</a><a class="ib b" href="#/notes" aria-label="${t('notes')}">${ic('bell')}${dot(un.notes)}</a><a class="ib b" id="tme" href="#/me" aria-label="${t('me')}">${ic('user')}</a>${mayPost() ? `<a class="b go" id="tadd" href="#/new">${ic('plus')}${t('add')}</a>` : ''}</div>`;
   $('#nav').innerHTML = [['', 'home', 'home'], ['s', 'search', 'search'], ['new', 'plus', 'add'], ['chats', 'chat', 'chats'], ['me', 'user', 'me']].filter(x => x[0] !== 'new' || mayPost()).map(([k, i, n]) => `<a href="#/${k === 's' ? 's?' + qs(placeQ()) : k}" class="${r === k || (k === 's' && r === 'find') ? 'on' : ''}${k === 'new' ? ' add' : ''}">${ic(i)}${t(n)}${k === 'chats' ? dot(un.chats) : ''}</a>`).join(''); document.title = title ? title + ' | Naxir.az' : 'Naxir.az';
 }
-const mayPost = () => conf?.post !== 'admin' || (me && can(me.role, 'listings.act')); const needLogin = () => { if (me) return true; LS.set('next', location.hash); location.hash = '#/login'; toast(t('loginneed')); return false; };
+const mayPost = () => conf?.post !== 'admin' || (me && can(me.role, 'listings.act')); const needLogin = () => { if (me) return true; LS.set(signInKey('next'), location.hash); location.hash = '#/login'; toast(t('loginneed')); return false; };
 const consentUI = () => `<section class="metrics-prompt" aria-label="${t('statsPermission')}">
   <div><h3>${t('statsPermission')}</h3><p>${t('statsPurpose')} <a href="#/privacy">${t('priv')}</a></p></div>
   <div class="metrics-buttons">${['no','yes'].map(k => `<button type="button" data-a="consent" data-choice="${k}" aria-pressed="${!meter.undecided() && meter.enabled()===(k==='yes')}">${t(k==='yes'?'statsOn':'statsOff')}</button>`).join('')}</div>
@@ -238,7 +259,7 @@ const nxIcons = { overview:'grid', analytics:'chart', stats:'scale', queue:'shie
 // Customers sign up and return to the action that brought them here.
 // Reuse only the visible phone field when switching tabs, never the password.
 function memberAccess(register) {
-  const az = lang === 'az', posting = LS.get('next') === '#/new';
+  const az = lang === 'az', posting = LS.get(signInKey('next')) === '#/new';
   const phone = $('.nx-member input[name=phone]')?.value || '';
   const title = posting ? t('newad') : register ? adText('Hesab yarat','Создать аккаунт') : adText('Hesaba giriş','Вход в аккаунт');
   const subtitle = posting
@@ -261,7 +282,6 @@ function memberAccess(register) {
       ${register ? inp('name',t('name'),'type="text" required autocomplete="name" minlength="2" maxlength="50"') : ''}
       <div class="nx-number">
         <label for="nx-phone">${t('phone')}</label>
-        ${register ? '' : `<button type="button" data-a="memberKeyboard" aria-label="${adText('İstifadəçi adı ilə giriş','Войти по имени пользователя')}">ABC</button>`}
         <input id="nx-phone" name="phone" type="tel" inputmode="tel" required autocomplete="${register?'tel':'username'}" autocapitalize="none" spellcheck="false" maxlength="48" value="${esc(phone)}" placeholder="050 123 45 67">
       </div>
       <small id="nx-format">${t('member_phone_help')}</small>
@@ -290,7 +310,7 @@ function memberAccess(register) {
 async function memberRequest(f, register) {
   const data = val(f), route = register ? 'auth/register' : 'auth/login';
   if (register) data.lang = lang;
-  if (!HB.market || cur().r === 'admin') return api('POST', route, data);
+  if (!HB.market) return api('POST', route, data);
   const error = f.querySelector('.err'), recovery = f.querySelector('.nx-recover');
   for (const input of f.elements) {
     if (input.getAttribute?.('aria-invalid') === 'true') {
@@ -324,13 +344,9 @@ async function memberRequest(f, register) {
     data.name = (data.name || '').trim();
     if (data.name.length < 2) return report('member_name','name');
   }
-  // Username mode is also available for existing accounts. New accounts
-  // always need a valid phone number and must agree to the terms explicitly.
-  if (register || !/^[a-z]+$/i.test(data.phone?.trim() || '')) {
-    try { data.phone = phoneOf(data.phone); }
-    catch { return report('member_phone','phone'); }
-    if (!validMarketPhone(data.phone)) return report('member_phone','phone');
-  }
+  try { data.phone = phoneOf(data.phone); }
+  catch { return report('member_phone','phone'); }
+  if (!validMarketPhone(data.phone)) return report('member_phone','phone');
   if (!data.password) return report('member_password','password');
   if (register && data.password.length < 8) return report('weak_password','password');
   if (register && data.agree !== true) return report('need_agree','agree');
@@ -341,37 +357,6 @@ async function memberRequest(f, register) {
     if (e.code === 'bad_phone') return report('member_phone','phone');
     throw e;
   }
-}
-
-function personalAction(mode = 'register') {
-  const label = mode === 'login' ? t('member_signin') : t(me.role === 'user' ? 'member_another' : 'member_personal');
-  return `<button type="button" class="nx-switch" data-a="switchMember" data-mode="${mode}">${ic('user')}${label}</button>`;
-}
-function switchPage(mode) {
-  return [t('me'), `<section class="box narrow f"><h2>${t('member_active')}</h2>
-    <p>${esc(me.name)} · ${t('r_' + me.role)}</p>
-    ${personalAction(mode)}<a class="b" href="#/me">${t('me')}</a></section>`];
-}
-
-function sharedSignIn(admin) {
-  const az = lang === 'az';
-  const title = admin ? t('admin') : adText('Heyvan bazarı','Рынок животных');
-  return `<section class="nx-auth">
-    <div class="nx-cover" aria-hidden="true"><img src="p-hero.jpg" alt=""></div>
-    <div class="nx-access">
-      <header><a href="#/" class="nx-home"><img src="icon-192.png" width="52" height="52" alt=""><span class="wordmark">Naxir<b>.az</b></span></a>
-        <button type="button" data-a="lang" data-k="${az?'ru':'az'}" aria-label="${az?'Русский':'Azərbaycan'}">${az?'RU':'AZ'}</button>
-      </header>
-      <form data-f="login">
-        <div><span class="nx-lock">${ic('shield')}${HB.market ? adText('Hesaba giriş','Вход в аккаунт') : adText('Qapalı sınaq','Закрытый тест')}</span><h1>${title}</h1></div>
-        ${inp('phone',adText('İstifadəçi adı','Имя пользователя'),'type="text" required autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="48"')}
-        ${inp('password',t('pass'),'type="password" required autocomplete="current-password" maxlength="128"')}
-        <p role="alert" class="err"></p>
-        <button class="go">${t('login')}${ic('send')}</button>
-        <a href="${admin || HB.market?'#/':'#/admin'}">${admin || HB.market?adText('Bazara keç','Перейти на рынок'):t('admin')}</a>
-      </form>
-    </div>
-  </section>`;
 }
 
 const liveAdmin = tab => ['overview','ads','queue'].includes(tab || 'overview');
@@ -397,87 +382,6 @@ function liveBar(page, l) {
      <button type="button" data-a="refreshAds" aria-label="${refreshLabel()}" title="${refreshLabel()}">${ic('refresh')}</button>
      ${hint ? `<p>${hint}</p>` : ''}</div>`;
 }
-function approvalSetting(enabled) {
-  if (!HB.market) return `<p class="mut sm">${t('s_posth')}</p>`;
-  return `<div class="nx-approval">
-    <label class="c"><input type="checkbox" name="autoApprove"${enabled !== false ? ' checked' : ''} aria-describedby="nx-approval-help">
-      ${adText('Elanları avtomatik dərc et','Публиковать объявления автоматически')}</label>
-    <p class="mut sm" id="nx-approval-help">${adText(
-      'Adi elanlar dərhal dərc olunur. Şübhəli elanlar yoxlamaya göndərilir. Bu seçimi söndürsəniz, bütün yeni satıcı elanları yoxlamadan keçəcək.',
-      'Обычные объявления публикуются сразу, а подозрительные проходят проверку. Если отключить эту опцию, все новые объявления продавцов будут проходить проверку.')}</p>
-  </div>`;
-}
-function approvalNotice(enabled) {
-  if (!HB.market || typeof enabled !== 'boolean') return '';
-  return `<div class="nx-approval row w">
-    <strong>${enabled ? adText('Avtomatik dərc aktivdir','Автопубликация включена') : adText('Avtomatik dərc söndürülüb','Автопубликация отключена')}</strong>
-    ${me.role === 'superadmin' ? `<a class="b" href="#/admin/set">${t('a_set')}</a>` : ''}
-  </div>`;
-}
-function adminFrame(tabs, tab, content) {
-  const live = HB.market && liveAdmin(tab);
-  const label = k => k === 'overview' ? adText('İcmal','Обзор') : t('a_' + k);
-  const test = HB.market || HB.sharedTest ? adText('Onlayn sınaq','Онлайн-тест') : HB.privateTest ? adText('Şəxsi sınaq','Личный тест') : !server ? adText('Yerli sınaq','Локальный тест') : '';
-  const link = ([k]) => `<a href="#/admin/${k}"${tab === k ? ' aria-current="page" class="on"' : ''}>${ic(nxIcons[k])}${label(k)}${k === 'queue' ? '<b data-queue>' + queue + '</b>' : ''}</a>`;
-  const parts = new Intl.DateTimeFormat('en-GB', {timeZone:'Asia/Baku',day:'numeric',month:'numeric',year:'numeric'}).formatToParts(new Date());
-  const date = Object.fromEntries(parts.map(({type,value})=>[type,value]));
-  const months = adText('yanvar fevral mart aprel may iyun iyul avqust sentyabr oktyabr noyabr dekabr','января февраля марта апреля мая июня июля августа сентября октября ноября декабря').split(' ');
-  const today = [+date.day, months[+date.month - 1], date.year].join(' ');
-  return `<div class="nx-shell">
-    <aside class="nx-side">
-      <div class="nx-brand"><a href="#/" class="wordmark"><img src="icon-192.png" width="44" height="44" alt=""><span>Naxir<b>.az</b></span></a><small>${t('admin')}</small>
-        <a class="nx-home" href="#/">${ic('home')}${adText('Sayta keç','На сайт')}</a></div>
-      <nav class="nx-links chips" aria-label="${t('admin')}">${tabs.map(link).join('')}</nav>
-      <div class="nx-foot"><a class="nx-home" href="#/">${ic('home')}${adText('Sayta keç','На сайт')}${ic('expand')}</a>
-      <div class="nx-id"><a href="#/me"><strong>${esc(me.name)}</strong><small>${t('r_' + me.role)}</small></a><button data-a="logout" title="${t('logout')}" aria-label="${t('logout')}">${ic('exit')}</button></div></div>
-    </aside>
-    <section class="nx-main"><header class="nx-head"><div><h1>${label(tab)}</h1><small>${esc(today)}</small>${live ? liveTime() : ''}</div>
-      ${test ? `<span class="nx-test">${test}</span>` : ''}
-      <button data-a="${live?'refreshAds':'again'}" title="${refreshLabel()}" aria-label="${refreshLabel()}">${ic('refresh')}</button>
-      <button data-a="look" aria-label="${t('look')}">${lang.toUpperCase()}</button>
-      <button class="nx-logout" data-a="logout" aria-label="${t('logout')}">${ic('exit')}</button>
-    </header>${content}</section></div>`;
-}
-function adminOverview(d, listings) {
-  const tiles = [
-    ['ads?status=active','k_act',d.status.active || 0,'list'],
-    ['queue','k_q',d.status.pending || 0,'time'],
-    [can(me.role,'users') ? 'users' : '', 'a_users',d.users,'team'],
-    ['reports','k_r',d.reports,'flag']
-  ];
-  const maximum = Math.max(1, ...d.days.map(x => x.l)), total = d.days.reduce((n,x) => n + x.l, 0);
-  const date = new Intl.DateTimeFormat('ru', {day:'2-digit',month:'2-digit',timeZone:'Asia/Baku'});
-  const more = (to, text) => `<a class="nx-more" href="#/admin/${to}">${text}${ic('send')}</a>`;
-  const visitors = can(me.role,'analytics') ? `<div class="nx-visitors">
-    <strong>${ic('chart')}${t('a_analytics')}</strong>
-    <nav aria-label="${t('a_analytics')}">${[1,7,30].map(days =>
-      `<a href="#/admin/analytics?days=${days}">${days === 1 ? adText('Bu gün','Сегодня') : days + adText(' gün',' дней')}</a>`
-    ).join('')}</nav>
-  </div>` : '';
-  return `<div class="nx-tiles">${tiles.map(([to, key, n, icon]) => {
-    const body = `<span>${ic(icon)}</span><div>${t(key)}<strong>${nf(n)}</strong></div>`;
-    return to ? `<a href="#/admin/${to}">${body}${ic('expand')}</a>` : `<div>${body}</div>`;
-  }).join('')}</div>
-  ${visitors}
-  <div class="nx-graphs">
-    <article><div class="nx-title"><h2>${t('d14')}</h2><b>${nf(total)}</b></div>
-      <div class="nx-bars">${d.days.map(({d:stamp,l},i) => {
-        const day = date.format(new Date(stamp));
-        return `<div title="${day} · ${l}" aria-label="${day} · ${l}"><i style="height:${100*l/maximum}%"><span>${l || ''}</span></i><small>${i%2 && i!==d.days.length-1 ? '' : day.split('.')[0]}</small></div>`;
-      }).join('')}</div>
-      <footer>${more('stats', t('a_stats'))}${d.status.pending ? more('queue', adText('Yoxlamaya keç','К проверке') + ' · ' + nf(d.status.pending)) : ''}</footer>
-    </article>
-    <article><div class="nx-title"><h2>${t('bycat')}</h2></div>
-      <div class="nx-distribution">${d.cats.slice(0,5).map(([key,n]) => `<div><span>${esc(cn(cat(key)))}</span><i><b style="width:${100*n/Math.max(1,d.cats[0][1])}%"></b></i><strong>${nf(n)}</strong></div>`).join('') || `<p class="mut">${t('none')}</p>`}</div>
-    </article>
-  </div>
-  <article class="nx-recent"><div class="nx-title"><h2>${adText('Son elanlar','Последние объявления')}</h2>${more('ads', t('all'))}</div>
-    ${listings.items.slice(0,5).map(l => `<a class="nx-row" href="#/l/${esc(l.id)}">
-      <span class="ph">${pic(l.img)}</span><div><strong>${esc(l.title)}</strong><small>${esc(city(l.region))}</small></div>
-      <span class="nx-owner">${esc(l.owner)}</span><b>${money(l)}</b>${publicationBadge(l)}${ic('expand')}</a>`).join('') || `<p class="mut">${t('none')}</p>`}
-  </article>`;
-}
-
 let form = null; const V = {
   async find() {
     const P = getP(), G = groups().find(g => g.id === wz.g), here = P.region || P.near, d = await api('GET', 'listings', geoQ(wzQ())), step = (n, h, p, b) => `<section class="box wz"><div class="wh"><i>${n}</i><div><h2>${t(h)}</h2><p class="mut sm">${t(p)}</p></div></div>${b}</section>`;
@@ -667,7 +571,7 @@ let form = null; const V = {
       </form>`}
     </div>`];
   },
-  async notes() { if (!needLogin()) return; const d = await api('GET', 'notes'); if (un.notes) { await api('POST', 'notes'); un.notes = 0; } return [t('notes'), d.items.length ? `<div class="lst">${d.items.map(n => `<a href="${n.k === 'queue' ? '#/admin/queue' : n.ref ? '#/l/' + esc(n.ref) : '#/notes'}"><span class="g${n.read ? '' : ' un'}"><span>${t('n_' + n.k)}</span><span class="mut sm">${esc(T['w_' + n.txt] ? t('w_' + n.txt) : n.txt)}</span></span><small class="mut">${day(n.at)}</small></a>`).join('')}</div>` : `${empty}${t('none')}</p>`]; },
+  async notes() { if (!needLogin()) return; const d = await api('GET', 'notes'); if (un.notes) { await api('POST', 'notes'); un.notes = 0; } return [t('notes'), d.items.length ? `<div class="lst">${d.items.map(n => `<a href="${n.k === 'queue' && (!HB.market || staffPage) ? '#/admin/queue' : n.ref ? '#/l/' + esc(n.ref) : '#/notes'}"><span class="g${n.read ? '' : ' un'}"><span>${t('n_' + n.k)}</span><span class="mut sm">${esc(T['w_' + n.txt] ? t('w_' + n.txt) : n.txt)}</span></span><small class="mut">${day(n.at)}</small></a>`).join('')}</div>` : `${empty}${t('none')}</p>`]; },
   async me() {
     const updates = liveAndroid ? `<div class="lst"><a data-update href="https://topmuslimtraders-ai.github.io/naxir-az/check-update">${ic('time')} ${adText('Yeniləmələri yoxla','Проверить обновления')} <small class="mut">v${esc(liveAndroid)}</small></a></div>` : '';
     const common = `${updates}<div class="box f">${look()}</div>${consentUI()}<div class="lst"><a href="#/rules">${t('rules')}</a><a href="#/privacy">${t('priv')}</a>${HB.web ? '' : `<a href="#/server">${t('server')}</a>`}${conf.support ? `<span>${t('s_sup')}: ${esc(conf.support)}</span>` : ''}</div>`;
@@ -675,10 +579,10 @@ let form = null; const V = {
       <div class="box f"><h2>${adText('Heyvan bazarı','Рынок животных')}</h2>
       <p class="mut">${adText('Elan vermək və yazışmaq üçün telefon nömrənizlə hesab yaradın və ya daxil olun.', 'Чтобы размещать объявления и общаться, зарегистрируйтесь по номеру телефона или войдите.')}</p>
       <div class="nx-join"><a class="b go" href="#/register">${t('reg')}</a><a class="b" href="#/login">${t('login')}</a></div></div>${common}
-      ${NAT && !liveAndroid ? '' : `<a class="nx-return mut" href="#/admin">${ic('shield')}${t('admin')}</a>`}</div>`];
+      </div>`];
     if (!me) return [t('me'), `<div class="narrow f">${localNote()}${!server || HB.privateTest ? `<a class="b" href="#/admin">${ic('shield')}${t('admin')}</a>` : ''}<div class="act"><a class="b go" href="#/login">${t('login')}</a><a class="b" href="#/register">${t('reg')}</a></div>${common}</div>`];
     const s = (await api('GET', 'searches')).items;
-    return [t('me'), `<div class="narrow f">${localNote()}<div class="box sel">${ava(me, 'big')}<span class="f" style="gap:4px"><h1>${esc(me.name)}</h1><span class="mut">${esc(me.phone)}</span>${me.role !== 'user' ? `<span class="st active">${t('r_' + me.role)}</span>` : ''}</span></div>${me.role !== 'user' ? `<a class="b go" href="#/admin">${ic('shield')}${t('admin')}${queue ? ` (${queue})` : ''}</a>` : ''}${HB.market ? personalAction() : ''}<div class="lst"><a href="#/mine">${t('mine')}</a><a href="#/favs">${t('favs')}</a><a href="#/notes">${t('notes')}</a></div>${s.length ? `<h3>${t('searches')}</h3><div class="lst">${s.map(x => `<span><a class="g" href="#/s?${qs(x.q)}">${esc([x.q.q, x.q.cat && cn(cat(x.q.cat)), x.q.g && !x.q.cat && gn(GROUPS.find(g => g.id === x.q.g)), x.q.breed, x.q.delivery && t('deliv'), x.q.neg && t('neg'), x.q.swap && t('x_swap'), x.q.vet && t('withVet'), x.q.region && city(x.q.region), x.q.km && x.q.km + ' ' + t('km'), x.q.min || x.q.max ? `${x.q.min || 0}-${x.q.max || '...'} ₼` : ''].filter(Boolean).join(', ') || t('all'))}</a><button class="ib" data-a="delS" data-id="${esc(x.id)}" aria-label="${t('del')}">${ic('x')}</button></span>`).join('')}</div>` : ''}<form class="box" data-f="me">${upl('av', t('avatar'), me.av, 'rnd')}${inp('name', t('name'), 'maxlength="50" required', me.name)}<label>${t('region')}<select name="region">${opts(cityO(), me.region, t('choose'))}</select></label>${HB.market ? '' : chk('wa', t('hasWa'), me.wa)}${chk('farm', t('farm'), me.farm)}<button class="go">${t('save')}</button></form>${common}<div class="lst"><button data-a="chpass">${t('chpass')}</button><button data-a="logout">${t('logout')}</button><button class="red" data-a="delMe">${t('delacc')}</button></div></div>`];
+    return [t('me'), `<div class="narrow f">${localNote()}<div class="box sel">${ava(me, 'big')}<span class="f" style="gap:4px"><h1>${esc(me.name)}</h1><span class="mut">${esc(me.phone)}</span>${me.role !== 'user' ? `<span class="st active">${t('r_' + me.role)}</span>` : ''}</span></div>${me.role !== 'user' ? `<a class="b go" href="#/admin">${ic('shield')}${t('admin')}${queue ? ` (${queue})` : ''}</a>` : ''}<div class="lst"><a href="#/mine">${t('mine')}</a><a href="#/favs">${t('favs')}</a><a href="#/notes">${t('notes')}</a></div>${s.length ? `<h3>${t('searches')}</h3><div class="lst">${s.map(x => `<span><a class="g" href="#/s?${qs(x.q)}">${esc([x.q.q, x.q.cat && cn(cat(x.q.cat)), x.q.g && !x.q.cat && gn(GROUPS.find(g => g.id === x.q.g)), x.q.breed, x.q.delivery && t('deliv'), x.q.neg && t('neg'), x.q.swap && t('x_swap'), x.q.vet && t('withVet'), x.q.region && city(x.q.region), x.q.km && x.q.km + ' ' + t('km'), x.q.min || x.q.max ? `${x.q.min || 0}-${x.q.max || '...'} ₼` : ''].filter(Boolean).join(', ') || t('all'))}</a><button class="ib" data-a="delS" data-id="${esc(x.id)}" aria-label="${t('del')}">${ic('x')}</button></span>`).join('')}</div>` : ''}<form class="box" data-f="me">${upl('av', t('avatar'), me.av, 'rnd')}${inp('name', t('name'), 'maxlength="50" required', me.name)}<label>${t('region')}<select name="region">${opts(cityO(), me.region, t('choose'))}</select></label>${HB.market ? '' : chk('wa', t('hasWa'), me.wa)}${chk('farm', t('farm'), me.farm)}<button class="go">${t('save')}</button></form>${common}<div class="lst"><button data-a="chpass">${t('chpass')}</button><button data-a="logout">${t('logout')}</button><button class="red" data-a="delMe">${t('delacc')}</button></div></div>`];
   },
   async login() { return [t('login'), `<div class="narrow f"><form class="box" data-f="login">${inp('phone', t('phone'), 'type="tel" autocomplete="username" required placeholder="050 000 00 00"')}${inp('password', t('pass'), 'type="password" autocomplete="current-password" required')}<p class="err" role="alert"></p><button class="go">${t('login')}</button></form><a class="b" href="#/register">${t('noacc')}</a></div>`]; },
   async register() { return [t('reg'), `<div class="narrow f"><form class="box" data-f="register">${inp('name', t('name'), 'autocomplete="name" maxlength="50" required')}${inp('phone', t('phone'), 'type="tel" autocomplete="username" required placeholder="050 000 00 00"')}${inp('password', t('pass8'), 'type="password" autocomplete="new-password" minlength="8" required')}${chk('agree', t('agree'))}<div class="row w"><a class="more" href="#/rules">${t('rules')}</a><a class="more" href="#/privacy">${t('priv')}</a></div><p class="err" role="alert"></p><button class="go">${t('reg')}</button></form><a class="b" href="#/login">${t('hasacc')}</a></div>`]; },
@@ -691,86 +595,6 @@ let form = null; const V = {
       <a href="#/privacy">${t('priv')}</a></section>`];
   },
   async server() { return [t('server'), `<form class="box narrow" data-f="server"><p>${t('srv_t')}</p>${inp('url', t('server'), 'type="text" inputmode="url" autocapitalize="off" placeholder="https://..."', server)}<p class="err" role="alert"></p><button class="go">${t('save')}</button></form>`]; },
-  async admin([tab], q) {
-    if (!needLogin()) return;
-    if (me.role === 'user') return [t('admin'), `<section class="box narrow"><h2>${t('admin')}</h2><p>${t('e_forbidden')}</p>
-      <button data-a="switchAdmin">${adText('Hesabı dəyiş','Сменить аккаунт')}</button><a class="b" href="#/">${t('home')}</a></section>`];
-    tab ||= 'overview';
-    const tabs = [['overview','', 'stats'], ['analytics','a_analytics','analytics'], ['stats', 'a_stats', 'stats'], ['queue', 'a_queue', 'listings'], ['ads', 'a_ads', 'listings'], ['reports', 'a_reports', 'reports.see'], ['users', 'a_users', 'users'], ['cats', 'a_cats', 'cats'], ['log', 'a_log', 'audit'], ['set', 'a_set', '*']].filter(x => x[2] === '*' ? me.role === 'superadmin' : can(me.role, x[2]));
-    if (!tabs.some(([key]) => tab === key)) throw { code: 'forbidden' };
-    const act = can(me.role, 'listings.act'); let h = '';
-    if (tab === 'overview') {
-      const turn = gen;
-      const [d, listings] = await Promise.all([api('GET','admin/stats'),api('GET','admin/listings')]);
-      if (turn !== gen) return;
-      queue = d.status.pending || 0;
-      h = adminOverview(d, listings);
-    }
-    const hint = tab === 'users' ? adText('Ad və ya telefon','Имя или телефон') : adText('Elan, satıcı və ya telefon','Объявление, продавец или телефон');
-    const sb = `<form class="find" data-f="aq" data-tab="${tab}">
-      <input name="q" type="search" value="${esc(q.q)}" placeholder="${hint}" aria-label="${hint}">
-      <button aria-label="${t('search')}">${ic('search')}</button>
-    </form>`;
-    const pg = d => {
-      const page = Math.max(0, Math.floor(+q.page || 0));
-      const pageLink = (p,label) => `<a class="b" href="#/admin/${tab}?${qs({ ...q, page:p })}">${t(label)}</a>`;
-      return page || d.more ? `<div class="act">${page ? pageLink(page-1,'back') : '<span></span>'}${d.more ? pageLink(page+1,'more') : ''}</div>` : '';
-    };
-    const noItems = (icon, text) => `<article class="nx-blank">${ic(icon)}<strong>${q.q ? adText('Nəticə tapılmadı','Ничего не найдено') : text}</strong>
-      ${q.q || q.status || +q.page ? `<a href="#/admin/${tab}">${adText('Filtrləri sıfırla','Сбросить фильтры')}</a>` : ''}</article>`;
-    if (tab === 'analytics') {
-      const turn = gen;
-      const report = await api('GET', 'admin/analytics', {days:periodOf(q.days)});
-      if (turn !== gen) return;
-      lastReport = report;
-      h = insights(report, lang, {metric,local: !server});
-    }
-    if (tab === 'stats') { const d = await api('GET', 'admin/stats'), S = d.status, mx = Math.max(1, ...d.days.map(x => x.l)), hb = (a, f) => { const m = Math.max(1, ...a.map(x => x[1])); return a.map(([k, n]) => `<div class="hb"><span>${esc(f(k))}</span><i style="width:${n / m * 100}%"></i><span>${n}</span></div>`).join('') || `<p class="mut">${t('none')}</p>`; };
-      h = `<div class="kp">${[['k_q', S.pending || 0, 'queue'], ['k_r', d.reports, 'reports'], ['k_act', S.active || 0], ['k_u', d.users], ['k_s', S.sold || 0], ['k_v', d.views], ['k_c', d.calls], ['k_m', d.msgs]].map(([n, x, k]) => `<div class="${k && x ? 'al' : ''}"><b>${x}</b><span>${t(n)}</span></div>`).join('')}</div><div class="box"><h3>${t('d14')}</h3><div class="bars">${d.days.map(x => `<i style="height:${x.l / mx * 100}%" title="${new Date(x.d).toLocaleDateString('ru')}: ${x.l}"></i>`).join('')}</div><div class="row mut sm"><span>${new Date(d.days[0].d).toLocaleDateString('ru')}</span><span>${t('today')}: ${d.days[13].l}</span></div></div><div class="lay"><div class="box"><h3>${t('bycat')}</h3>${hb(d.cats, k => cn(cat(k)))}</div><div class="box"><h3>${t('byreg')}</h3>${hb(d.regions, city)}</div></div>`; }
-    if (tab === 'queue' || tab === 'ads') {
-      const review = tab === 'queue', turn = gen;
-      const d = await api('GET', 'admin/listings', { ...q, status: review ? 'pending' : q.status || '' });
-      if (turn !== gen) return;
-      if (review && !q.q) queue = d.total;
-      const filters = review ? '' : `<div class="chips">${['', 'active', 'pending', 'rejected', 'hidden', 'sold', 'expired'].map(s =>
-        `<a class="b${(q.status || '') === s ? ' on' : ''}" href="#/admin/ads?${qs({ q: q.q, status: s })}">${s ? t('st_' + s) : t('all')}</a>`
-      ).join('')}</div>`;
-      const batch = review && act && d.items.length > 1 && !d.items.some(l => l.flags?.length);
-      const action = batch ? `<button data-a="apAll" data-ids="${esc(d.items.map(l => l.id).join())}">${t('apall')} (${nf(d.items.length)})</button>`
-        : !review && can(me.role,'export') ? `<button data-a="csv">${t('csv')}</button>` : '';
-      const cards = d.items.map(l => `<div class="box nx-review">
-        <a href="#/l/${esc(l.id)}"><span class="ph">${pic(l.img)}</span>
-          <span><b>${esc(l.title)}</b><strong>${money(l)}</strong>
-          <small>${[l.owner,city(l.region),cn(cat(l.cat)),l.at && day(l.at)].filter(Boolean).map(esc).join(' · ')}</small></span>
-          ${ic('expand')}</a>
-        ${l.reason && ['hidden','rejected'].includes(l.status) ? `<p class="sm">${t('why')} · ${esc(l.reason)}</p>` : ''}
-        ${modBtns(l)}</div>`).join('');
-      const blank = review && !+q.page ? adText('Yoxlama gözləyən elan yoxdur','Нет объявлений на проверке') : t('none');
-      h = `${review ? approvalNotice(d.autoApprove) : ''}${sb}${filters}<div class="row nx-count"><strong>${nf(d.total)} ${t('found')}</strong>${action}</div>
-        ${cards || noItems('shield',blank)}${pg(d)}`;
-    }
-    if (tab === 'users') {
-      const d = await api('GET','admin/users',q);
-      const entries = d.items.map(x => {
-        const low = can(me.role,'users.act') && x.id !== me.id && ROLES.indexOf(x.role) < ROLES.indexOf(me.role);
-        const B = (a,n,r) => `<button class="${r ? 'red' : ''}" data-a="user" data-act="${a}" data-id="${esc(x.id)}" data-role="${esc(x.role)}">${t(n)}</button>`;
-        return `<div class="box nx-person"><div>${ava(x)}
-          <span><b>${esc(x.name)}</b>${x.verified ? `<small class="nx-verified">${t('verified')}</small>` : ''}
-          <small>${esc(x.phone)} · ${nf(x.n)} ${t('found')} · ${t('a_reports')} ${nf(x.rep)}</small></span>
-          <span class="st${x.blocked ? ' f' : ''}">${x.blocked ? t('blocked') : t('r_' + x.role)}</span></div>
-          ${low ? `<div class="row w">${x.blocked ? B('unblock','unblock') : B('block','block',1)}${B('verify',x.verified ? 'unverify' : 'verify')}${B('reset','reset')}${me.role === 'superadmin' ? B('role','role') : ''}</div>` : ''}</div>`;
-      }).join('');
-      h = sb + `<strong>${t('a_users')} · ${nf(d.total)}</strong>` + (entries || noItems('team',t('none'))) + pg(d);
-    }
-    if (tab === 'reports') { const d = await api('GET', 'admin/reports'); h = d.items.map(x => `<div class="box"><div class="row"><a href="#/${x.type === 'user' ? 'u' : 'l'}/${esc(x.target)}"><b>${esc(x.name)}</b></a><span class="st f">${t('w_' + x.why)}</span></div>${x.text ? `<p class="pre">${esc(x.text)}</p>` : ''}${x.img ? `<img class="pf" ${privateImage(x.img)} alt="${t('proof')}" data-a="zoom">` : ''}<span class="mut sm">${esc(x.who)}, ${day(x.at)}</span>${can(me.role, 'reports.act') ? `<div class="row w"><button data-a="rep" data-act="close" data-id="${esc(x.id)}">${t('dism')}</button>${x.type === 'listing' ? `<button class="red" data-a="rep" data-act="hide" data-id="${esc(x.id)}">${t('hidead')}</button>` : ''}</div>` : ''}</div>`).join('') || noItems('flag',adText('Açıq şikayət yoxdur','Нет открытых жалоб')); }
-    if (tab === 'cats') { const d = await api('GET', 'admin/cats'); V.cats = d.items; h = `<div class="lst">${d.items.map(c => `<button data-a="cat" data-id="${esc(c.id)}"><span class="ph">${catPic(c)}</span><span class="g">${esc(cn(c))}</span>${c.off ? `<span class="st f">${t('hidden_c')}</span>` : ''}</button>`).join('')}</div><button class="go" data-a="cat">${ic('plus')}${t('cat')}</button>`; }
-    if (tab === 'log') { const d = await api('GET', 'admin/audit'); h = !d.items.length ? noItems('time',t('none')) : `<div class="lst">${d.items.map(x => `<span><span class="g"><span>${esc(x.act)}: ${esc(x.txt)}</span><span class="mut sm">${esc(x.who)}, ${new Date(x.at).toLocaleString('ru')}</span></span></span>`).join('')}</div>`; }
-    if (tab === 'set') { const s = await api('GET', 'admin/settings'), n = (k, l) => inp(k, t(l), `type="number" min="1" max="${k === 'days' ? 365 : 1000}" required`, s[k]); h = `<form class="box narrow" data-f="set">${upl('hero', t('heroimg'), s.hero, 'wide')}<label>${t('deftheme')}<select name="theme">${opts(THEMES.map(k => [k, t('c_' + k)]), s.theme)}</select></label><label>${t('s_post')}<select name="post">${opts([
-        ['all', HB.market ? adText('Qeydiyyatdan keçən hər kəs','Все зарегистрированные пользователи') : t('post_all')],
-        ['admin', t('post_admin')]
-      ], s.post)}</select></label>${approvalSetting(s.autoApprove)}${n('perDay', 's_day')}${n('days', 's_days')}${inp('support', t('s_sup'), 'maxlength="80"', s.support)}<label>${t('s_ban')}<textarea name="banned">${esc(s.banned.join('\n'))}</textarea></label><label>${t('s_prot')}<textarea name="protectedSpecies">${esc(s.protectedSpecies.join('\n'))}</textarea></label><button class="go">${t('save')}</button></form>${server && !HB.privateTest && !HB.sharedTest && !HB.market ? `<div class="box narrow"><h3>${t('bk')}</h3><p class="mut sm">${t('bkh')}</p>${HB.web && !NAT ? `<button data-a="bk">${t('bkb')}</button>` : `<p class="sm">${esc(server)}/admin</p>`}</div>` : ''}`; }
-    return [t('admin'), adminFrame(tabs, tab, h)];
-  },
 };
 // Never put an account token in a photo URL, navigation history or app logs.
 const privateImage = path => server ? `data-private-photo="${esc(path)}"` : `src="${esc(path)}"`;
@@ -1183,27 +1007,38 @@ async function show(keep, alreadySynced = false, refresh = null) {
   const { r, a, q } = cur();
   const draft = keep && $('[data-f=find] [name=q]')?.value;
   try {
+    // Old web bookmarks keep working. In-app links always return to the shop.
+    if (HB.market && r === 'admin' && !staffPage) {
+      if (inApp) {
+        if (typeof history !== 'undefined' && history.replaceState) history.replaceState(null, '', '#/');
+        else location.hash = '#/';
+        return show();
+      }
+      return location.replace('./admin.html' + (location.search || '') + location.hash);
+    }
+    if (staffPage && (!r || ['login','register'].includes(r) || (!me && !token && r !== 'admin')))
+      return navigate('#/admin');
     // Tarmoq uzilsa ham ilovaning server sozlamalari ochilishi kerak.
     if (r === 'server' && HB.web) return navigate('#/');
     if (!alreadySynced && r !== 'server' && token && !me) await sync();
     if (g !== gen) return;
     // Keep the public posting route separate from the staff sign-in.
-    const member = HB.market && ['new','login','register'].includes(r);
-    if (!me && (HB.sharedTest || member || (HB.market && r === 'admin'))) {
+    const member = HB.market && !staffPage && ['new','login','register'].includes(r);
+    if (!me && (HB.sharedTest || member || staffPage)) {
       if (token) throw {code:'net'};
       releasePrivatePhotos();
       $('#top').innerHTML = ''; $('#nav').innerHTML = '';
       paint();
-      if (member && r === 'new') LS.set('next', '#/new');
+      if (member && r === 'new') LS.set(signInKey('next'), '#/new');
       document.title = t(r === 'admin' ? 'admin' : member && r !== 'login' ? 'reg' : 'login') + ' | Naxir.az';
-      v.innerHTML = member ? memberAccess(r !== 'login') : sharedSignIn(r === 'admin');
+      v.innerHTML = memberAccess(r !== 'login');
       window.hbScene?.(r, keep, false);
       if (!keep) scrollTo(0, 0);
       return;
     }
-    if (HB.market && !me && LS.get('next')) LS.set('next', '');
-    const switching = HB.market && me && (r === 'register' || r === 'login');
-    if (!switching && (HB.sharedTest || HB.market) && ['login','register','server'].includes(r)) return navigate('#/');
+    if (HB.market && !me && LS.get(signInKey('next'))) LS.set(signInKey('next'), '');
+    if (HB.market && me && ['register','login'].includes(r)) return navigate('#/me');
+    if ((HB.sharedTest || HB.market) && ['login','register','server'].includes(r)) return navigate('#/');
     if (r !== 'server' && (!conf || !r && (!refresh || refresh.manual))) {
       const settings = await api('GET', 'config');
       if (g !== gen) return;
@@ -1211,7 +1046,7 @@ async function show(keep, alreadySynced = false, refresh = null) {
     }
     if (g !== gen) return;
     const f = Object.prototype.hasOwnProperty.call(V, r) && typeof V[r] === 'function' ? V[r] : V[''];
-    const x = switching ? switchPage(r) : await f(a, q);
+    const x = await f(a, q);
     if (g !== gen || !x) return;
     const live = HB.market && (['', 'mine', 'l'].includes(r) || r === 'admin' && me?.role !== 'user' && liveAdmin(a[0]));
     if (refresh) {
@@ -1245,7 +1080,7 @@ async function show(keep, alreadySynced = false, refresh = null) {
 /* til yoki rang almashganda: yozib turgan forma o'chib ketmasin */
 async function restyle() { paint(); const l = $('#look'), keep = $('[data-f=ad]') && val($('[data-f=ad]')), pk = form; if (l) { l.innerHTML = look(); $('#dlg [data-x]').textContent = t('close'); $('#dlg h2').textContent = t('look'); } await show(1); const f = $('[data-f=ad]'); if (keep && f && pk && (!pk.key || pk.key === adKey())) { form = pk; pics();  if (keep.cat) catCh(keep.cat); f.dataset.sex = keep.sex; if (form.pt) { $('#mypt').lastChild.textContent = t('ptok'); $('[data-a=removePoint]').hidden = false; } for (const e of f.elements) if (e.name in keep) e.type === 'checkbox' ? e.checked = keep[e.name] : e.value = keep[e.name]; adProgress(f); } }
 const catCh = id => { const k = cat(id), f = $('[data-f=ad]'), o = val(f), x = {}; for (const [a, b] of Object.entries(o)) if (a.startsWith('x_')) x[a.slice(2)] = b; $('[data-animal]').hidden = !!k?.goods; $('#brl').innerHTML = opts(k?.breeds || []); $('#spc').hidden = !k; $('#ad-full-title').textContent = k?.goods ? adText('Məhsul haqqında', 'О товаре') : t('full'); $('#spx').innerHTML = k ? specF(id, x) : ''; };
-const after = () => { const n = LS.get('next'); LS.set('next', ''); navigate(n && !/^#\/(login|register)/.test(n) ? n : '#/me'); };
+const after = () => { const n = LS.get(signInKey('next')); LS.set(signInKey('next'), ''); navigate(n && !/^#\/(login|register)/.test(n) && !(HB.market && /^#\/admin/.test(n)) ? n : '#/me'); };
 const pickP = r => r.region === 'me' ? { near: 'me', km: +r.km || 10 } : r.region ? { region: r.region, km: +r.km || 0 } : {};
 const A = {
   refreshAds() { return refreshMarket('manual'); },
@@ -1254,16 +1089,6 @@ const A = {
     field.type = reveal ? 'text' : 'password';
     b.setAttribute('aria-pressed', String(reveal));
     b.setAttribute('aria-label', reveal ? adText('Şifrəni gizlət','Скрыть пароль') : adText('Şifrəni göstər','Показать пароль'));
-  },
-  memberKeyboard(b) {
-    const field = $('#nx-phone'), text = field.type === 'tel';
-    field.type = field.inputMode = text ? 'text' : 'tel';
-    field.placeholder = text ? '' : '050 123 45 67';
-    $('#nx-format').hidden = text;
-    field.labels[0].textContent = text ? adText('İstifadəçi adı','Имя пользователя') : t('phone');
-    b.textContent = text ? '123' : 'ABC';
-    b.setAttribute('aria-label', text ? t('phone') : adText('İstifadəçi adı ilə giriş','Войти по имени пользователя'));
-    field.focus();
   },
   memberRules() { return ask(`<h2>${t('rules')}</h2><p class="pre">${esc(RULES[L()])}</p>`); },
   memberPrivacy() { return ask(`<h2>${t('priv')}</h2><p class="pre">${esc(HB.market ? t('marketPrivacy') : PRIV[L()])}</p>`); },
@@ -1408,36 +1233,10 @@ const A = {
       return show();
     }
   },
-  async switchAdmin() {
-    await api('POST','auth/logout');
-    clearSession();
-    if (HB.sharedTest || HB.market) return navigate('#/admin');
-    if (HB.privateTest) return navigate('#/admin/overview');
-    LS.set('next','#/admin');
-    navigate('#/login');
-  },
-  async switchMember(b) {
-    if (!HB.market || !me) return;
-    const current = token, route = b.dataset.mode === 'login' ? '#/login' : '#/register';
-    const unsaved = chatDrafts.size || adMemory?.temporary || adMemory?.imgs.length;
-    const prompt = `<h2>${t('member_switch')}</h2><p>${esc(me.name)} · ${t('r_' + me.role)}</p>
-      <p>${t('member_exit')}</p>${unsaved ? `<p class="note">${t('member_unsaved')}</p>` : ''}`;
-    if (!await ask(prompt, t('member_continue')) || current !== token) return;
-    await api('POST','auth/logout');
-    clearSession({keepTextDraft:true});
-    navigate(route);
-  },
-  async logout() { try { await api('POST', 'auth/logout'); } catch {} clearSession(); navigate('#/'); },
+  async logout() { try { await api('POST', 'auth/logout'); } catch {} clearSession(); navigate(staffPage ? '#/admin' : '#/'); },
   async chpass() { const r = await ask(`<h2>${t('chpass')}</h2>${inp('old', t('oldp'), 'type="password" required')}${inp('password', t('newp'), 'type="password" minlength="8" required')}`, t('save')); if (r) { await enter(await api('POST', 'me/password', r)); toast(t('saved')); } },
   loginToDelete() { needLogin(); },
   async delMe() { const r = await ask(`<h2>${t('delacc')}</h2><p>${t('delaccq')}</p>${inp('password', t('pass'), 'type="password" required')}`, t('del'), 1); if (r) { await api('DELETE', 'me', r); clearSession(); navigate('#/'); } },
-  async mod(b) { const { act, id } = b.dataset; let r = {}; if (['reject', 'hide'].includes(act)) r = await ask(`<h2>${t(act)}</h2>${inp('reason', t('why'), `maxlength="200" required placeholder="${t('reason_p')}"`)}`, t(act)); if (act === 'delete') r = await ask(`<p>${t('delq')}</p>`, t('del'), 1); if (!r) return; await api('POST', 'admin/listings/' + id, { act, ...r }); await sync(); if (act === 'delete' && cur().r === 'l') history.back(); else show(1); },
-  async apAll(b) { if (await ask(`<p>${t('apallq')}</p>`, t('approve'))) { await api('POST', 'admin/listings', { act: 'approve', ids: b.dataset.ids.split(',') }); await sync(); show(); } },
-  async user(b) { const { act, id } = b.dataset; let r = {}; if (act === 'block') r = await ask(`<h2>${t('block')}</h2>${inp('days', t('days'), 'type="number" min="1"')}${inp('reason', t('why'), 'maxlength="200"')}`, t('block'), 1); if (act === 'role') r = await ask(`<h2>${t('role')}</h2><select name="role" aria-label="${t('role')}">${opts(ROLES.slice(0, 4).map(k => [k, t('r_' + k)]), b.dataset.role)}</select>`, t('save')); if (act === 'reset') r = await ask(`<p>${t('reset')}?</p>`, t('ok')); if (!r) return; const d = await api('POST', 'admin/users/' + id, { act, ...r }); if (d.password) await ask(`<p>${t('newpass')}</p><h1>${esc(d.password)}</h1>`); show(1); },
-  async rep(b) { await api('POST', 'admin/reports/' + b.dataset.id, { act: b.dataset.act }); show(1); },
-  async cat(b) { const c = V.cats.find(x => x.id === b.dataset.id) || { n: ['', ''], breeds: [], ord: V.cats.length }; const r = await ask(`<h2>${t('cat')}</h2>${upl('img', t('catimg'), c.img)}${inp('n0', 'Azərbaycanca', 'required', c.n[0])}${inp('n1', 'Русский', '', c.n[1])}<label>${t('grp')}<select name="g">${opts(GROUPS.map(g => [g.id, gn(g)]), c.g || 'other')}</select></label>${inp('ord', t('sort'), 'type="number" min="0"', c.ord)}<label>${t('breeds')}<textarea name="breeds">${esc(c.breeds.join('\n'))}</textarea></label>${chk('off', t('hide'), c.off)}`, t('save')); if (r) { await api('POST', 'admin/cats', { id: c.id, img: r.img, n: [r.n0, r.n1], g: r.g, ord: r.ord, off: r.off, breeds: r.breeds.split('\n') }); conf = null; show(1); } },
-  async bk() { if (!HB.web || NAT || HB.sharedTest || HB.privateTest || HB.market) return; const r = await fetch(server + '/api/v1/admin/backup', { headers: { Authorization: 'Bearer ' + token } }).catch(() => { throw { code: 'net' }; }); if (!r.ok) throw { code: 'other' }; const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob()); a.download = `naxir-az-${new Date().toISOString().slice(0, 10)}.db`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); },
-  async csv() { const d = await api('GET', 'admin/export'); if (NAT?.share) return NAT.share(d.csv); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([d.csv], { type: 'text/csv' })); a.download = 'naxir-az.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); },
 };
 const F = {
   async wiz() { location.hash = '#/s?' + qs(wzQ()); },
@@ -1448,7 +1247,7 @@ const F = {
     await enter(session);
     if (HB.market || HB.sharedTest) conf = null;
     if (!HB.sharedTest && !(HB.market && cur().r === 'admin')) return after();
-    LS.set('next','');
+    LS.set(signInKey('next'),'');
     if (cur().r === 'admin' && me?.role === 'user') return navigate('#/');
     await show(false, true);
   },
@@ -1511,7 +1310,6 @@ const F = {
       f.inert = false;
     }
   },
-  async set(f) { const x = val(f), w = s => s.split('\n'); await api('POST', 'admin/settings', { ...x, banned: w(x.banned), protectedSpecies: w(x.protectedSpecies) }); conf = null; toast(t('saved')); show(); },
   async server(f) {
     if (HB.web) return;
     let u = val(f).url.trim().replace(/\/+$/, '');
@@ -1628,6 +1426,8 @@ let cpT = 0, cpN = 0, geoAttempt = 0; async function countP() { const f = $('#dl
 addEventListener('hashchange', () => { if ($('#dlg').open) $('#dlg').close(); show(); }); addEventListener('unhandledrejection', e => console.error(e.reason));
 window.hbBack = () => { if ($('#dlg').open) { $('#dlg').close(); return true; } if ((location.hash || '#/') !== '#/') { history.back(); return true; } return false; };
 paint();
+if (staffPage && !location.hash) history.replaceState(null, '', '#/admin');
+if (HB.web && !HB.market && location.pathname.startsWith('/admin')) history.replaceState(null, '', '/#/admin');
 (async () => {
   if (cur().r !== 'server' || HB.web) await sync();
   if (me) try { favs = new Set((await api('GET', 'favs')).ids); } catch {}

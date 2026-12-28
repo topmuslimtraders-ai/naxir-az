@@ -2,7 +2,7 @@
   var market = true;
   var el = document.createElement('script');
   el.type = 'module';
-  el.src = './app.js?v=c86ae8546fc303fd';
+  el.src = './app.js?v=e2434b72472b5720';
   function failed(slow) {
     var label = document.querySelector('#launch');
     if (!label) return;
