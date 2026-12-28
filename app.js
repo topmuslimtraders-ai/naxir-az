@@ -1,5 +1,5 @@
-import { periodOf, makeMeter, insights, selectDay, saveCSV } from './insights.js?v=d6ce6f237b710818';
-import { can, ROLES, THEMES, GROUPS, SPECS, specsFor, optsOf, fold, CITIES, KMS, nearest, distKm } from './core.js?v=d6ce6f237b710818'; import { T, RULES, PRIV } from './i18n.js?v=d6ce6f237b710818';
+import { periodOf, makeMeter, insights, selectDay, saveCSV } from './insights.js?v=c86ae8546fc303fd';
+import { phoneOf, validMarketPhone, can, ROLES, THEMES, GROUPS, SPECS, specsFor, optsOf, fold, CITIES, KMS, nearest, distKm } from './core.js?v=c86ae8546fc303fd'; import { T, RULES, PRIV } from './i18n.js?v=c86ae8546fc303fd';
 const $ = s => document.querySelector(s), v = $('#v'), esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const fallback = new Map();
 const LS = {
@@ -27,10 +27,13 @@ document.addEventListener('visibilitychange', () => {
 });
 let token = LS.get('sessionOrigin') === sessionOrigin() ? LS.get('token') : '';
 let me = null, conf = null, favs = new Set(), un = { notes: 0, chats: 0 }, queue = 0, core = null, gen = 0, timer = 0, memoryOnly = false;
-function clearSession() {
+function clearSession({ keepTextDraft = false } = {}) {
   compareIds.clear();
   chatDrafts.clear();
-  dropAdDraft();
+  // An intentional account switch keeps only the device draft keyed by
+  // server and owner. Ordinary sign-out and account removal still erase it.
+  if (keepTextDraft) adMemory = null;
+  else dropAdDraft();
   form = null;
   releasePrivatePhotos();
   lastReport = null;
@@ -254,13 +257,14 @@ function memberAccess(register) {
       <a href="#/register"${register ? ' aria-current="page"' : ''}>${t('reg')}</a>
       <a href="#/login"${register ? '' : ' aria-current="page"'}>${t('login')}</a>
     </nav>
-    <form data-f="${register?'register':'login'}">
+    <form data-f="${register?'register':'login'}" data-member novalidate>
       ${register ? inp('name',t('name'),'type="text" required autocomplete="name" minlength="2" maxlength="50"') : ''}
       <div class="nx-number">
         <label for="nx-phone">${t('phone')}</label>
         ${register ? '' : `<button type="button" data-a="memberKeyboard" aria-label="${adText('İstifadəçi adı ilə giriş','Войти по имени пользователя')}">ABC</button>`}
-        <input id="nx-phone" name="phone" type="tel" inputmode="tel" required autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="48" value="${esc(phone)}" placeholder="050 123 45 67">
+        <input id="nx-phone" name="phone" type="tel" inputmode="tel" required autocomplete="${register?'tel':'username'}" autocapitalize="none" spellcheck="false" maxlength="48" value="${esc(phone)}" placeholder="050 123 45 67">
       </div>
+      <small id="nx-format">${t('member_phone_help')}</small>
       <div class="nx-password">
         <label for="nx-password">${register?t('pass8'):t('pass')}</label>
         <input id="nx-password" name="password" type="password" required autocomplete="${register?'new-password':'current-password'}" ${register?'minlength="8" ':''}maxlength="128">
@@ -272,12 +276,81 @@ function memberAccess(register) {
           ? '<span><a href="#/rules" data-a="memberRules">Qaydalar</a> və <a href="#/privacy" data-a="memberPrivacy">məxfilik siyasəti</a> ilə razıyam.</span>'
           : '<span>Я принимаю <a href="#/rules" data-a="memberRules">правила</a> и <a href="#/privacy" data-a="memberPrivacy">политику конфиденциальности</a>.</span>'}</label>
       </div>` : ''}
-      <p class="err" role="alert"></p>
+      <p class="err" id="nx-error" role="alert"></p>
+      <a class="b nx-recover" hidden href="${register?'#/login':'#/register'}">${register?t('login'):t('reg')}</a>
       <button class="go" type="submit">${register?adText('Hesab yarat','Создать аккаунт'):t('login')}</button>
       ${register ? `<p class="nx-note">${adText('Nömrə yalnız giriş üçündür. SMS təsdiqi yoxdur. Alıcılarla mesajla əlaqə saxlayın.', 'Номер нужен только для входа. Подтверждения по СМС нет. Общайтесь с покупателями в чате.')}</p>` : ''}
     </form>
     <a class="nx-return" href="#/">${ic('back')}${adText('Bazara qayıt','Вернуться на рынок')}</a>
   </section>`;
+}
+
+// Check obvious client errors before using one of the server's limited attempts.
+// The API still authenticates the user and enforces the registration policy.
+async function memberRequest(f, register) {
+  const data = val(f), route = register ? 'auth/register' : 'auth/login';
+  if (register) data.lang = lang;
+  if (!HB.market || cur().r === 'admin') return api('POST', route, data);
+  const error = f.querySelector('.err'), recovery = f.querySelector('.nx-recover');
+  for (const input of f.elements) {
+    if (input.getAttribute?.('aria-invalid') === 'true') {
+      input.removeAttribute('aria-invalid');
+      input.removeAttribute('aria-describedby');
+    }
+  }
+  if (recovery) recovery.hidden = true;
+  function report(code, field) {
+    const input = field && f.elements.namedItem?.(field);
+    if (input) {
+      input.setAttribute('aria-invalid','true');
+      input.setAttribute('aria-describedby','nx-error');
+    }
+    const recover = (register && code === 'phone_taken') || (!register && code === 'bad_login');
+    if (recovery) recovery.hidden = !recover;
+    if (error) {
+      // Place the hint next to the field, also when the phone keyboard is open.
+      const group = input?.closest('label,.nx-number,.nx-password,.nx-agree');
+      if (group) group.after(error);
+      else f.querySelector('button[type=submit]')?.before(error);
+      if (recover && recovery) error.after?.(recovery);
+      error.textContent = errT({code});
+      error.scrollIntoView({block:'center'});
+    }
+    if (recover) recovery?.focus();
+    else input?.focus();
+    return null;
+  }
+  if (register) {
+    data.name = (data.name || '').trim();
+    if (data.name.length < 2) return report('member_name','name');
+  }
+  // Username mode is also available for existing accounts. New accounts
+  // always need a valid phone number and must agree to the terms explicitly.
+  if (register || !/^[a-z]+$/i.test(data.phone?.trim() || '')) {
+    try { data.phone = phoneOf(data.phone); }
+    catch { return report('member_phone','phone'); }
+    if (!validMarketPhone(data.phone)) return report('member_phone','phone');
+  }
+  if (!data.password) return report('member_password','password');
+  if (register && data.password.length < 8) return report('weak_password','password');
+  if (register && data.agree !== true) return report('need_agree','agree');
+  try { return await api('POST', route, data); }
+  catch (e) {
+    if (e.code === 'slow_down') return report(register ? 'member_reg_limit' : 'member_login_limit');
+    if (e.code === 'phone_taken' || e.code === 'bad_login') return report(e.code, 'phone');
+    if (e.code === 'bad_phone') return report('member_phone','phone');
+    throw e;
+  }
+}
+
+function personalAction(mode = 'register') {
+  const label = mode === 'login' ? t('member_signin') : t(me.role === 'user' ? 'member_another' : 'member_personal');
+  return `<button type="button" class="nx-switch" data-a="switchMember" data-mode="${mode}">${ic('user')}${label}</button>`;
+}
+function switchPage(mode) {
+  return [t('me'), `<section class="box narrow f"><h2>${t('member_active')}</h2>
+    <p>${esc(me.name)} · ${t('r_' + me.role)}</p>
+    ${personalAction(mode)}<a class="b" href="#/me">${t('me')}</a></section>`];
 }
 
 function sharedSignIn(admin) {
@@ -602,10 +675,10 @@ let form = null; const V = {
       <div class="box f"><h2>${adText('Heyvan bazarı','Рынок животных')}</h2>
       <p class="mut">${adText('Elan vermək və yazışmaq üçün telefon nömrənizlə hesab yaradın və ya daxil olun.', 'Чтобы размещать объявления и общаться, зарегистрируйтесь по номеру телефона или войдите.')}</p>
       <div class="nx-join"><a class="b go" href="#/register">${t('reg')}</a><a class="b" href="#/login">${t('login')}</a></div></div>${common}
-      ${NAT || liveAndroid ? '' : `<a class="b" href="#/admin">${ic('shield')}${t('admin')}</a>`}</div>`];
+      ${NAT && !liveAndroid ? '' : `<a class="nx-return mut" href="#/admin">${ic('shield')}${t('admin')}</a>`}</div>`];
     if (!me) return [t('me'), `<div class="narrow f">${localNote()}${!server || HB.privateTest ? `<a class="b" href="#/admin">${ic('shield')}${t('admin')}</a>` : ''}<div class="act"><a class="b go" href="#/login">${t('login')}</a><a class="b" href="#/register">${t('reg')}</a></div>${common}</div>`];
     const s = (await api('GET', 'searches')).items;
-    return [t('me'), `<div class="narrow f">${localNote()}<div class="box sel">${ava(me, 'big')}<span class="f" style="gap:4px"><h1>${esc(me.name)}</h1><span class="mut">${esc(me.phone)}</span>${me.role !== 'user' ? `<span class="st active">${t('r_' + me.role)}</span>` : ''}</span></div>${me.role !== 'user' ? `<a class="b go" href="#/admin">${ic('shield')}${t('admin')}${queue ? ` (${queue})` : ''}</a>` : ''}<div class="lst"><a href="#/mine">${t('mine')}</a><a href="#/favs">${t('favs')}</a><a href="#/notes">${t('notes')}</a></div>${s.length ? `<h3>${t('searches')}</h3><div class="lst">${s.map(x => `<span><a class="g" href="#/s?${qs(x.q)}">${esc([x.q.q, x.q.cat && cn(cat(x.q.cat)), x.q.g && !x.q.cat && gn(GROUPS.find(g => g.id === x.q.g)), x.q.breed, x.q.delivery && t('deliv'), x.q.neg && t('neg'), x.q.swap && t('x_swap'), x.q.vet && t('withVet'), x.q.region && city(x.q.region), x.q.km && x.q.km + ' ' + t('km'), x.q.min || x.q.max ? `${x.q.min || 0}-${x.q.max || '...'} ₼` : ''].filter(Boolean).join(', ') || t('all'))}</a><button class="ib" data-a="delS" data-id="${esc(x.id)}" aria-label="${t('del')}">${ic('x')}</button></span>`).join('')}</div>` : ''}<form class="box" data-f="me">${upl('av', t('avatar'), me.av, 'rnd')}${inp('name', t('name'), 'maxlength="50" required', me.name)}<label>${t('region')}<select name="region">${opts(cityO(), me.region, t('choose'))}</select></label>${HB.market ? '' : chk('wa', t('hasWa'), me.wa)}${chk('farm', t('farm'), me.farm)}<button class="go">${t('save')}</button></form>${common}<div class="lst"><button data-a="chpass">${t('chpass')}</button><button data-a="logout">${t('logout')}</button><button class="red" data-a="delMe">${t('delacc')}</button></div></div>`];
+    return [t('me'), `<div class="narrow f">${localNote()}<div class="box sel">${ava(me, 'big')}<span class="f" style="gap:4px"><h1>${esc(me.name)}</h1><span class="mut">${esc(me.phone)}</span>${me.role !== 'user' ? `<span class="st active">${t('r_' + me.role)}</span>` : ''}</span></div>${me.role !== 'user' ? `<a class="b go" href="#/admin">${ic('shield')}${t('admin')}${queue ? ` (${queue})` : ''}</a>` : ''}${HB.market ? personalAction() : ''}<div class="lst"><a href="#/mine">${t('mine')}</a><a href="#/favs">${t('favs')}</a><a href="#/notes">${t('notes')}</a></div>${s.length ? `<h3>${t('searches')}</h3><div class="lst">${s.map(x => `<span><a class="g" href="#/s?${qs(x.q)}">${esc([x.q.q, x.q.cat && cn(cat(x.q.cat)), x.q.g && !x.q.cat && gn(GROUPS.find(g => g.id === x.q.g)), x.q.breed, x.q.delivery && t('deliv'), x.q.neg && t('neg'), x.q.swap && t('x_swap'), x.q.vet && t('withVet'), x.q.region && city(x.q.region), x.q.km && x.q.km + ' ' + t('km'), x.q.min || x.q.max ? `${x.q.min || 0}-${x.q.max || '...'} ₼` : ''].filter(Boolean).join(', ') || t('all'))}</a><button class="ib" data-a="delS" data-id="${esc(x.id)}" aria-label="${t('del')}">${ic('x')}</button></span>`).join('')}</div>` : ''}<form class="box" data-f="me">${upl('av', t('avatar'), me.av, 'rnd')}${inp('name', t('name'), 'maxlength="50" required', me.name)}<label>${t('region')}<select name="region">${opts(cityO(), me.region, t('choose'))}</select></label>${HB.market ? '' : chk('wa', t('hasWa'), me.wa)}${chk('farm', t('farm'), me.farm)}<button class="go">${t('save')}</button></form>${common}<div class="lst"><button data-a="chpass">${t('chpass')}</button><button data-a="logout">${t('logout')}</button><button class="red" data-a="delMe">${t('delacc')}</button></div></div>`];
   },
   async login() { return [t('login'), `<div class="narrow f"><form class="box" data-f="login">${inp('phone', t('phone'), 'type="tel" autocomplete="username" required placeholder="050 000 00 00"')}${inp('password', t('pass'), 'type="password" autocomplete="current-password" required')}<p class="err" role="alert"></p><button class="go">${t('login')}</button></form><a class="b" href="#/register">${t('noacc')}</a></div>`]; },
   async register() { return [t('reg'), `<div class="narrow f"><form class="box" data-f="register">${inp('name', t('name'), 'autocomplete="name" maxlength="50" required')}${inp('phone', t('phone'), 'type="tel" autocomplete="username" required placeholder="050 000 00 00"')}${inp('password', t('pass8'), 'type="password" autocomplete="new-password" minlength="8" required')}${chk('agree', t('agree'))}<div class="row w"><a class="more" href="#/rules">${t('rules')}</a><a class="more" href="#/privacy">${t('priv')}</a></div><p class="err" role="alert"></p><button class="go">${t('reg')}</button></form><a class="b" href="#/login">${t('hasacc')}</a></div>`]; },
@@ -1129,7 +1202,8 @@ async function show(keep, alreadySynced = false, refresh = null) {
       return;
     }
     if (HB.market && !me && LS.get('next')) LS.set('next', '');
-    if ((HB.sharedTest || HB.market) && ['login','register','server'].includes(r)) return navigate('#/');
+    const switching = HB.market && me && (r === 'register' || r === 'login');
+    if (!switching && (HB.sharedTest || HB.market) && ['login','register','server'].includes(r)) return navigate('#/');
     if (r !== 'server' && (!conf || !r && (!refresh || refresh.manual))) {
       const settings = await api('GET', 'config');
       if (g !== gen) return;
@@ -1137,7 +1211,7 @@ async function show(keep, alreadySynced = false, refresh = null) {
     }
     if (g !== gen) return;
     const f = Object.prototype.hasOwnProperty.call(V, r) && typeof V[r] === 'function' ? V[r] : V[''];
-    const x = await f(a, q);
+    const x = switching ? switchPage(r) : await f(a, q);
     if (g !== gen || !x) return;
     const live = HB.market && (['', 'mine', 'l'].includes(r) || r === 'admin' && me?.role !== 'user' && liveAdmin(a[0]));
     if (refresh) {
@@ -1179,11 +1253,13 @@ const A = {
     const field = $('#nx-password'), reveal = field.type === 'password';
     field.type = reveal ? 'text' : 'password';
     b.setAttribute('aria-pressed', String(reveal));
+    b.setAttribute('aria-label', reveal ? adText('Şifrəni gizlət','Скрыть пароль') : adText('Şifrəni göstər','Показать пароль'));
   },
   memberKeyboard(b) {
     const field = $('#nx-phone'), text = field.type === 'tel';
     field.type = field.inputMode = text ? 'text' : 'tel';
     field.placeholder = text ? '' : '050 123 45 67';
+    $('#nx-format').hidden = text;
     field.labels[0].textContent = text ? adText('İstifadəçi adı','Имя пользователя') : t('phone');
     b.textContent = text ? '123' : 'ABC';
     b.setAttribute('aria-label', text ? t('phone') : adText('İstifadəçi adı ilə giriş','Войти по имени пользователя'));
@@ -1340,6 +1416,17 @@ const A = {
     LS.set('next','#/admin');
     navigate('#/login');
   },
+  async switchMember(b) {
+    if (!HB.market || !me) return;
+    const current = token, route = b.dataset.mode === 'login' ? '#/login' : '#/register';
+    const unsaved = chatDrafts.size || adMemory?.temporary || adMemory?.imgs.length;
+    const prompt = `<h2>${t('member_switch')}</h2><p>${esc(me.name)} · ${t('r_' + me.role)}</p>
+      <p>${t('member_exit')}</p>${unsaved ? `<p class="note">${t('member_unsaved')}</p>` : ''}`;
+    if (!await ask(prompt, t('member_continue')) || current !== token) return;
+    await api('POST','auth/logout');
+    clearSession({keepTextDraft:true});
+    navigate(route);
+  },
   async logout() { try { await api('POST', 'auth/logout'); } catch {} clearSession(); navigate('#/'); },
   async chpass() { const r = await ask(`<h2>${t('chpass')}</h2>${inp('old', t('oldp'), 'type="password" required')}${inp('password', t('newp'), 'type="password" minlength="8" required')}`, t('save')); if (r) { await enter(await api('POST', 'me/password', r)); toast(t('saved')); } },
   loginToDelete() { needLogin(); },
@@ -1356,7 +1443,9 @@ const F = {
   async wiz() { location.hash = '#/s?' + qs(wzQ()); },
   async find(f) { location.hash = '#/s?' + qs({ ...(cur().r === 's' ? {} : placeQ()), ...val(f) }); }, async aq(f) { location.hash = `#/admin/${f.dataset.tab}?` + qs({ ...cur().q, page: '', ...val(f) }); },
   async login(f) {
-    await enter(await api('POST', 'auth/login', val(f)));
+    const session = await memberRequest(f, false);
+    if (!session) return;
+    await enter(session);
     if (HB.market || HB.sharedTest) conf = null;
     if (!HB.sharedTest && !(HB.market && cur().r === 'admin')) return after();
     LS.set('next','');
@@ -1364,7 +1453,9 @@ const F = {
     await show(false, true);
   },
   async register(f) {
-    await enter(await api('POST', 'auth/register', { ...val(f), lang }));
+    const session = await memberRequest(f, true);
+    if (!session) return;
+    await enter(session);
     if (HB.market) conf = null;
     after();
   },
@@ -1517,6 +1608,16 @@ document.addEventListener('change', async e => {
 });
 document.addEventListener('scroll', e => { const g = e.target; if (!g.classList?.contains('gal') || !g.clientWidth || !$('.cnt')) return; const n = Math.round(g.scrollLeft / g.clientWidth); $('.cnt').textContent = n + 1 + '/' + g.children.length; document.querySelectorAll('.ths button').forEach((b, i) => b.classList.toggle('on', i === n)); }, true);
 document.addEventListener('input', e => { const x = e.target;
+  if (x.form?.dataset.member !== undefined) {
+    const invalid = x.form.querySelector('[aria-invalid=true]');
+    if (invalid === x || !invalid) {
+      x.removeAttribute('aria-invalid');
+      x.removeAttribute('aria-describedby');
+      x.form.querySelector('.err').textContent = '';
+      x.form.querySelector('.nx-recover').hidden = true;
+    }
+    return;
+  }
   if (x.form?.dataset.f === 'ad' && x.type !== 'file') return adProgress(x.form, true);
   if (x.dataset.c === 'wz') { wz[x.name] = x.value.trim(); $('#wzt').textContent = wzT(); $('[data-a=wclr]').hidden = !(Object.values(wz).some(Boolean) || getP().region || getP().near); clearTimeout(cpT); return cpT = setTimeout(async () => { const n = ++cpN, d = await api('GET', 'listings', geoQ(wzQ())).catch(() => null), b = $('#wzb'); if (d && b && n === cpN) b.lastChild.textContent = `${t('show')} (${d.total} ${t('found')})`; }, 250); } if (x.dataset.c !== 'cityf') return; const k = fold(x.value.trim()); let one = null; for (const l of document.querySelectorAll('#dlg .cl label')) { const ok = !k || l.dataset.s.includes(k); l.hidden = !ok; if (ok && k && !one) one = l; } if (one) { const radio = one.querySelector('input'); radio.checked = true; $('#dlg').dataset.was = radio.value; geoAttempt++; $('#dlg button.go').disabled = false; $('#dlg .err').textContent = ''; } clearTimeout(cpT); cpT = setTimeout(countP, 250); });
 let cpT = 0, cpN = 0, geoAttempt = 0; async function countP() { const f = $('#dlg form'), n = ++cpN; if (!f?.querySelector('.cl')) return; const selected = val(f);

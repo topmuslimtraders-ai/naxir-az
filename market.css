@@ -504,7 +504,12 @@ body:has(.nx-member) :is(#top,#nav) { display:none }
 .nx-member .nx-agree { display:flex; align-items:center; gap:10px; min-height:44px }
 .nx-member .nx-agree label { font-weight:400; font-size:14px; cursor:pointer }
 .nx-agree a { color:var(--lnk); text-decoration:underline; text-underline-offset:3px }
+.nx-member #nx-format { font-size:13px; color:var(--mute); margin-top:-7px }
 .nx-member .err:empty { display:none }
+.nx-member .err { font-size:14px; line-height:1.45; scroll-margin-block:20px }
+.nx-member [aria-invalid=true] { outline:2px solid var(--bad); outline-offset:1px }
+.nx-member .nx-recover,.nx-switch { color:var(--lnk); background:var(--soft); min-height:46px; font-weight:500 }
+.nx-switch { width:100%; display:flex; gap:8px; align-items:center; justify-content:center }
 .nx-member .go { min-height:50px; font-weight:600 }
 .nx-member .nx-note { font-size:13px; text-align:center; margin:0 }
 .nx-return { display:flex; justify-content:center; align-items:center; gap:5px; min-height:44px; font-size:14px; font-weight:500 }

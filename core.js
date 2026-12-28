@@ -102,10 +102,27 @@ function requiredInt(value, lo, hi) {
 }
 export const fold = s => String(s || '').toLocaleLowerCase('az').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ə/g, 'e').replace(/ı/g, 'i').replace(/['‘’ʻ`]/g, '');
 export function phoneOf(v) {
-  if (!['string', 'number'].includes(typeof v) || !/^\+?[\d()\s.-]+$/.test(String(v).trim())) no(400, 'bad_phone');
-  let d = String(v).replace(/\D/g, ''); if (d.startsWith('00')) d = d.slice(2);
-  if (d.length === 10 && d[0] === '0') d = '994' + d.slice(1); else if (d.length === 9) d = '994' + d;
+  if (!['string', 'number'].includes(typeof v)) no(400, 'bad_phone');
+  // Pasting a contact can include direction marks, non-breaking spaces or
+  // typographic dashes. Do not silently remove letters or extensions.
+  const raw = String(v).replace(/[\u061c\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '').trim();
+  if (!/^\+?[\d()\s.\u2010-\u2015\u2212-]+$/.test(raw)) no(400, 'bad_phone');
+  let d = raw.replace(/\D/g, '');
+  const international = raw.startsWith('+') || d.startsWith('00');
+  if (d.startsWith('00')) d = d.slice(2);
+  // +994 (0)50 ... includes a local trunk prefix after the country code.
+  if (/^9940[1-9]\d{8}$/.test(d)) d = '994' + d.slice(4);
+  if (!international) {
+    if (d.length === 10 && d[0] === '0') d = '994' + d.slice(1);
+    else if (d.length === 9) d = '994' + d;
+  }
   return d.length >= 11 && d.length <= 15 ? '+' + d : no(400, 'bad_phone');
+}
+
+// The marketplace reserves the +9940… range for internal accounts.
+export function validMarketPhone(phone) {
+  return typeof phone === 'string' && /^\+[1-9]\d{10,14}$/.test(phone) &&
+    (!phone.startsWith('+994') || /^\+994[1-9]\d{8}$/.test(phone));
 }
 
 // Bakı təqvimi üzrə 30 gündəlik yekun. Yalnız bugünkü təkrarları ayırd etmək
