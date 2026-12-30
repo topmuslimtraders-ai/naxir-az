@@ -1,5 +1,5 @@
-import { periodOf, makeMeter, insights, selectDay, saveCSV } from './insights.js?v=e2434b72472b5720';
-import { phoneOf, validMarketPhone, can, ROLES, THEMES, GROUPS, SPECS, specsFor, optsOf, fold, CITIES, KMS, nearest, distKm } from './core.js?v=e2434b72472b5720'; import { T, RULES, PRIV } from './i18n.js?v=e2434b72472b5720';
+import { periodOf, makeMeter, insights, selectDay, saveCSV } from './insights.js?v=f7bb5ae3322c4ef6';
+import { phoneOf, validMarketPhone, can, ROLES, THEMES, GROUPS, SPECS, specsFor, optsOf, fold, CITIES, KMS, nearest, distKm } from './core.js?v=f7bb5ae3322c4ef6'; import { T, RULES, PRIV } from './i18n.js?v=f7bb5ae3322c4ef6';
 const $ = s => document.querySelector(s), v = $('#v'), esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const fallback = new Map();
 const LS = {
@@ -30,6 +30,10 @@ const inApp = HB.market && !!(NAT || liveAndroid || HB.platform === 'ios' || HB.
   || new URLSearchParams(location.search || '').get('app') === 'android'
   || /; wv\)/i.test(window.navigator?.userAgent || ''));
 const staffPage = false;
+function androidDownload() {
+  if (!HB.market || inApp || staffPage || !/^Naxir\.az-\d+\.\d+\.\d+\.apk$/.test(HB.apk || '')) return '';
+  return `<a class="b" href="./${HB.apk}" download>${ic('down')}${adText('Android üçün yüklə', 'Скачать для Android')} · APK</a>`;
+}
 const signInKey = key => staffPage ? 'staff-' + key : key;
 const validSession = user => !HB.market || (staffPage
   ? !!user && user.role !== 'user' && ROLES.includes(user.role)
@@ -435,7 +439,7 @@ let form = null; const V = {
         <ol class="how">${guide.map((k, i) => `<li><i>${i + 1}</i><span><b>${t(k)}</b><small>${t(k + 'p')}</small></span></li>`).join('')}</ol>
         <div class="act">${me ? '' : `<a class="b" href="#/register">${t('reg')}</a>`}${mayPost() ? `<a class="b go" href="#/new">${ic('plus')}${t('add')}</a>` : ''}</div>
       </details>
-      <div class="market-foot"><a href="#/rules">${t('rules')}</a><a href="#/privacy">${t('priv')}</a><a href="#/delete-account">${t('delacc')}</a>${conf.support ? `<span>${esc(conf.support)}</span>` : ''}</div>
+      <div class="market-foot">${androidDownload()}<a href="#/rules">${t('rules')}</a><a href="#/privacy">${t('priv')}</a><a href="#/delete-account">${t('delacc')}</a>${conf.support ? `<span>${esc(conf.support)}</span>` : ''}</div>
     </div>`];
   },
   async s(_, q) {
@@ -574,7 +578,7 @@ let form = null; const V = {
   async notes() { if (!needLogin()) return; const d = await api('GET', 'notes'); if (un.notes) { await api('POST', 'notes'); un.notes = 0; } return [t('notes'), d.items.length ? `<div class="lst">${d.items.map(n => `<a href="${n.k === 'queue' && (!HB.market || staffPage) ? '#/admin/queue' : n.ref ? '#/l/' + esc(n.ref) : '#/notes'}"><span class="g${n.read ? '' : ' un'}"><span>${t('n_' + n.k)}</span><span class="mut sm">${esc(T['w_' + n.txt] ? t('w_' + n.txt) : n.txt)}</span></span><small class="mut">${day(n.at)}</small></a>`).join('')}</div>` : `${empty}${t('none')}</p>`]; },
   async me() {
     const updates = liveAndroid ? `<div class="lst"><a data-update href="https://topmuslimtraders-ai.github.io/naxir-az/check-update">${ic('time')} ${adText('Yeniləmələri yoxla','Проверить обновления')} <small class="mut">v${esc(liveAndroid)}</small></a></div>` : '';
-    const common = `${updates}<div class="box f">${look()}</div>${consentUI()}<div class="lst"><a href="#/rules">${t('rules')}</a><a href="#/privacy">${t('priv')}</a>${HB.web ? '' : `<a href="#/server">${t('server')}</a>`}${conf.support ? `<span>${t('s_sup')}: ${esc(conf.support)}</span>` : ''}</div>`;
+    const common = `${updates}${androidDownload()}<div class="box f">${look()}</div>${consentUI()}<div class="lst"><a href="#/rules">${t('rules')}</a><a href="#/privacy">${t('priv')}</a>${HB.web ? '' : `<a href="#/server">${t('server')}</a>`}${conf.support ? `<span>${t('s_sup')}: ${esc(conf.support)}</span>` : ''}</div>`;
     if (HB.market && !me) return [t('me'), `<div class="narrow f">
       <div class="box f"><h2>${adText('Heyvan bazarı','Рынок животных')}</h2>
       <p class="mut">${adText('Elan vermək və yazışmaq üçün telefon nömrənizlə hesab yaradın və ya daxil olun.', 'Чтобы размещать объявления и общаться, зарегистрируйтесь по номеру телефона или войдите.')}</p>
@@ -794,7 +798,7 @@ function openAdDraft() {
   return adForm({ ageU: 'm', region: me.region, ...adData(draft?.values || {}) });
 }
 function adDraftText() {
-  if (!form.draft) return adText('Qaralama avtomatik saxlanır', 'Черновик сохраняется автоматически');
+  if (!form.draft) return adText('Mətn avtomatik saxlanır', 'Текст сохраняется автоматически');
   if (form.temporary) return adText('Yalnız bu sessiyada saxlanır', 'Сохранено только на время сеанса');
   return adText('Qaralama bu cihazda saxlanıldı', 'Черновик сохранён на устройстве');
 }
@@ -824,12 +828,13 @@ function adForm(l) {
       <div class="ad-line"><b>${adText('Əsas məlumatlar', 'Основные сведения')}</b><span id="ad-count" aria-live="polite"></span></div>
       <progress id="ad-progress" max="5" value="0" aria-label="${adText('Doldurulan sahələr', 'Заполненные поля')}"></progress>
       ${form.id ? '' : `<div class="ad-line"><small data-ad-state>${adDraftText()}</small>
-        <button type="button" data-a="discardAd"${form.draft ? '' : ' hidden'}>${adText('Təmizlə', 'Очистить')}</button></div>`}
+        <button type="button" data-a="discardAd"${form.draft ? '' : ' hidden'}>${adText('Təmizlə', 'Очистить')}</button></div>
+        <small class="mut">${adText('Səhifəni yeniləsəniz, şəkilləri və xəritədə yeri yenidən seçin.', 'После обновления страницы заново выберите фотографии и точку на карте.')}</small>`}
     </section>
     <section class="box">
       <div class="ad-line"><h2>${t('photos')}</h2><span id="photo-count" role="status"></span></div>
       <div class="pics" id="pics" tabindex="-1" aria-label="${t('photos')}"></div>
-      ${server && !HB.privateTest && !HB.sharedTest && !HB.market ? '' : `<button type="button" data-a="demoPhoto" class="demo-photo"><img src="p-jersey-test.jpg" alt="">${adText('Sınaq üçün inək şəkli əlavə et','Добавить фото коровы для теста')}</button>`}
+      ${HB.market || (server && !HB.privateTest && !HB.sharedTest) ? '' : `<button type="button" data-a="demoPhoto" class="demo-photo"><img src="p-jersey-test.jpg" alt="">${adText('Sınaq üçün inək şəkli əlavə et','Добавить фото коровы для теста')}</button>`}
       <small id="photo-hint">${t('first')}</small>
     </section>
     <section class="box">
@@ -946,7 +951,7 @@ function pics(changed = false) {
       : n < conf.maxPhotos ? `<label>${ic('cam')}${t('addph')}<input type="file" accept="image/*" multiple data-c="pic"></label>` : '');
   readPhotos(p);
   const sample = $('[data-a=demoPhoto]');
-  if (sample) sample.hidden = (!!server && !HB.privateTest && !HB.sharedTest && !HB.market) || n >= conf.maxPhotos || !!form.pu || form.imgs.includes('demo:jersey-test');
+  if (sample) sample.hidden = (!!HB.market || (server && !HB.privateTest && !HB.sharedTest)) || n >= conf.maxPhotos || !!form.pu || form.imgs.includes('demo:jersey-test');
   adProgress(p.closest('form'), changed);
 }
 
@@ -969,7 +974,7 @@ let livePage = null;
 function canRefresh(page, manual) {
   if (page !== livePage || page.hash !== location.hash || document.hidden || $('#dlg').open ||
       inAction > (manual ? 1 : 0) || document.activeElement?.matches?.('input,textarea,select,[contenteditable]') ||
-      $('.guide[open]') || $('[data-f=find] [name=q]')?.value ||
+      $('.guide[open]') || (!manual && $('[data-f=find] [name=q]')?.value) ||
       $('[data-f=aq] input')?.value !== undefined && $('[data-f=aq] input').value !== (cur().q.q || '')) return false;
   return manual || (Date.now() - lastInteraction >= 1800 && !$('.gal')?.scrollLeft &&
     !$('.featured')?.scrollLeft && !$('.gs')?.scrollLeft);
@@ -986,7 +991,10 @@ async function refreshMarket(source) {
   if (!page || page.pending) return;
   const wait = source === 'resume' ? 4000 : page.home ? 55000 : 22000;
   if (!manual && Date.now() - page.checked < wait) return;
-  if (!canRefresh(page, manual)) return;
+  if (!canRefresh(page, manual)) {
+    if (manual) toast(adText('Əvvəlcə açıq bölməni bağlayın və ya axtarışı tamamlayın.', 'Сначала закройте открытый раздел или завершите поиск.'));
+    return;
+  }
   page.pending = true;
   const button = $('[data-a=refreshAds]');
   button?.setAttribute('aria-busy','true');
@@ -1005,7 +1013,6 @@ async function show(keep, alreadySynced = false, refresh = null) {
   const g = refresh ? gen : ++gen, y = scrollY;
   clearInterval(timer);
   const { r, a, q } = cur();
-  const draft = keep && $('[data-f=find] [name=q]')?.value;
   try {
     // Old web bookmarks keep working. In-app links always return to the shop.
     if (HB.market && r === 'admin' && !staffPage) {
@@ -1055,6 +1062,7 @@ async function show(keep, alreadySynced = false, refresh = null) {
       // Keep photo object URLs, focus, scroll and gallery state if the data is unchanged.
       if (refresh.page.html === x[1]) return stamp(refresh.page);
     }
+    const draft = keep && $('[data-f=find] [name=q]')?.value;
     releasePrivatePhotos();
     v.innerHTML = x[1];
     if (live) {
@@ -1078,7 +1086,16 @@ async function show(keep, alreadySynced = false, refresh = null) {
     if (!e?.code) console.error(e); chrome(''); v.innerHTML = `<p class="wait">${esc(errT(e || {}))}</p><button data-a="again">${t('renew')}</button>${!HB.web && server ? `<a class="b" href="#/server">${t('server')}</a>` : ''}`; if (e?.code === 'login') { if ((HB.sharedTest || HB.market && r === 'admin') && !token) return show(); if (!HB.sharedTest) needLogin(); } }
 }
 /* til yoki rang almashganda: yozib turgan forma o'chib ketmasin */
-async function restyle() { paint(); const l = $('#look'), keep = $('[data-f=ad]') && val($('[data-f=ad]')), pk = form; if (l) { l.innerHTML = look(); $('#dlg [data-x]').textContent = t('close'); $('#dlg h2').textContent = t('look'); } await show(1); const f = $('[data-f=ad]'); if (keep && f && pk && (!pk.key || pk.key === adKey())) { form = pk; pics();  if (keep.cat) catCh(keep.cat); f.dataset.sex = keep.sex; if (form.pt) { $('#mypt').lastChild.textContent = t('ptok'); $('[data-a=removePoint]').hidden = false; } for (const e of f.elements) if (e.name in keep) e.type === 'checkbox' ? e.checked = keep[e.name] : e.value = keep[e.name]; adProgress(f); } }
+async function restyle() {
+  const name = $('[data-member] [name=name]')?.value;
+  const agree = $('#nx-agree')?.checked;
+  const page = location.hash;
+  paint(); const l = $('#look'), keep = $('[data-f=ad]') && val($('[data-f=ad]')), pk = form; if (l) { l.innerHTML = look(); $('#dlg [data-x]').textContent = t('close'); $('#dlg h2').textContent = t('look'); } await show(1);
+  if (name !== undefined && page === location.hash && $('[data-member] [name=name]')) {
+    $('[data-member] [name=name]').value = name;
+    if ($('#nx-agree')) $('#nx-agree').checked = !!agree;
+  }
+  const f = $('[data-f=ad]'); if (keep && f && pk && (!pk.key || pk.key === adKey())) { form = pk; pics();  if (keep.cat) catCh(keep.cat); f.dataset.sex = keep.sex; if (form.pt) { $('#mypt').lastChild.textContent = t('ptok'); $('[data-a=removePoint]').hidden = false; } for (const e of f.elements) if (e.name in keep) e.type === 'checkbox' ? e.checked = keep[e.name] : e.value = keep[e.name]; adProgress(f); } }
 const catCh = id => { const k = cat(id), f = $('[data-f=ad]'), o = val(f), x = {}; for (const [a, b] of Object.entries(o)) if (a.startsWith('x_')) x[a.slice(2)] = b; $('[data-animal]').hidden = !!k?.goods; $('#brl').innerHTML = opts(k?.breeds || []); $('#spc').hidden = !k; $('#ad-full-title').textContent = k?.goods ? adText('Məhsul haqqında', 'О товаре') : t('full'); $('#spx').innerHTML = k ? specF(id, x) : ''; };
 const after = () => { const n = LS.get(signInKey('next')); LS.set(signInKey('next'), ''); navigate(n && !/^#\/(login|register)/.test(n) && !(HB.market && /^#\/admin/.test(n)) ? n : '#/me'); };
 const pickP = r => r.region === 'me' ? { near: 'me', km: +r.km || 10 } : r.region ? { region: r.region, km: +r.km || 0 } : {};
@@ -1093,7 +1110,7 @@ const A = {
   memberRules() { return ask(`<h2>${t('rules')}</h2><p class="pre">${esc(RULES[L()])}</p>`); },
   memberPrivacy() { return ask(`<h2>${t('priv')}</h2><p class="pre">${esc(HB.market ? t('marketPrivacy') : PRIV[L()])}</p>`); },
   demoPhoto() {
-    if ((server && !HB.privateTest && !HB.sharedTest && !HB.market) || !form || form.pu || form.sending || form.imgs.length >= conf.maxPhotos ||
+    if ((HB.market || (server && !HB.privateTest && !HB.sharedTest)) || !form || form.pu || form.sending || form.imgs.length >= conf.maxPhotos ||
         form.imgs.includes('demo:jersey-test')) return;
     form.imgs.push('demo:jersey-test');
     pics(true);
@@ -1182,7 +1199,14 @@ const A = {
     if (cur().r === 'favs' && !d.on) show(1);
   },
   async filter() { const { q } = cur(), c = q.cat ? cat(q.cat) : inG(q.g).length === 1 ? inG(q.g)[0] : null, us = c && optsOf(SPECS.find(s => s.id === 'use'), c), r = await ask(`<h2>${t('filter')}</h2><div class="two">${inp('min', t('price_m') + ', ' + t('from'), 'type="number" min="0" step="any"', q.min)}${inp('max', t('to'), 'type="number" min="0" step="any"', q.max)}</div>${c?.breeds.length ? `<label>${t('breed')}<select name="breed">${opts(c.breeds, q.breed, t('all'))}</select></label>` : ''}${us?.length ? `<label>${t('x_use')}<select name="use">${opts(us.map(o => [o, t('o_' + o)]), q.use, t('all'))}</select></label>` : ''}<label>${t('sex')}<select name="sex">${opts([['m', t('m')], ['f', t('f')]], q.sex, t('all'))}</select></label><label>${t('sort')}<select name="sort">${opts([['', t(+q.km ? 's_near' : q.q ? 'bestMatch' : 's_vip')], ['new', t('s_new')], ['cheap', t('s_cheap')], ['dear', t('s_dear')]], q.sort || '')}</select></label>${chk('vet', t('vetonly'), q.vet)}${chk('preg', t('pregonly'), q.preg)}${chk('delivery',t('deliv'),q.delivery)}${chk('neg',t('neg'),q.neg)}${chk('swap',t('x_swap'),q.swap)}`, t('show')); if (r) { r.q = $('[data-f=find] [name=q]')?.value ?? q.q; for (const k of ['vet', 'preg','delivery','neg','swap']) r[k] = r[k] ? '1' : ''; location.hash = '#/s?' + qs({ ...q, ...r }); } },
-  async more(b) { const d = await api('GET', 'listings', { ...geoQ(cur().q), page: b.dataset.p }); if (!b.isConnected) return; $('#gr').insertAdjacentHTML('beforeend', d.items.map(resultCard).join('')); if (d.more) b.dataset.p++; else b.remove(); },
+  async more(b) {
+    const page = gen, grid = $('#gr'), hash = location.hash;
+    const d = await api('GET', 'listings', { ...geoQ(cur().q), page: b.dataset.p });
+    if (!grid || !b.isConnected || gen !== page || hash !== location.hash || grid !== $('#gr')) return;
+    grid.insertAdjacentHTML('beforeend', d.items.map(resultCard).join(''));
+    readPhotos(grid);
+    if (d.more) b.dataset.p++; else b.remove();
+  },
   async saveS() { if (!needLogin()) return; const q = { ...cur().q }; if (q.near) { const [a, b] = LS.get('pt').split(',').map(Number); q.region = a ? nearest([a, b])[0] : ''; delete q.near; } await api('POST', 'searches', q); toast(t('saved')); }, async delS(b) { await api('DELETE', 'searches/' + b.dataset.id); show(1); },
   async phone(b) { if (!me) { if (HB.market) return needLogin(); await api('POST', `listings/${b.dataset.id}/phone`).catch(e => { if (e.code === 'demo') throw e; }); return needLogin(); } const d = await api('POST', `listings/${b.dataset.id}/phone`), n = d.phone.replace(/\D/g, ''); ask(`<h2>${esc(d.phone)}</h2><a class="b go" href="tel:+${n}">${ic('phone')}${t('call')}</a>${d.wa ? `<a class="b" href="https://wa.me/${n}" target="_blank" rel="noopener">${t('wa')}</a>` : ''}<p class="note">${t('safe')}</p>`); },
   chatFilter(b) { filterConversations(b.dataset.only); },
@@ -1212,7 +1236,18 @@ const A = {
     d.querySelector('[data-x]').onclick = () => d.close();
     d.showModal();
   },
-  async share(b) { const u = HB.market ? 'https://topmuslimtraders-ai.github.io/naxir-az/' + location.hash : server ? server + '/' + location.hash : ''; if (NAT?.share) return NAT.share(b.dataset.n + (u ? '\n' + u : '')); try { if (navigator.share) return await navigator.share({ title: b.dataset.n, url: u || undefined }); await navigator.clipboard.writeText(b.dataset.n + ' ' + u); toast(t('copied')); } catch {} },
+  async share(b) {
+    const base = 'https://topmuslimtraders-ai.github.io/naxir-az/';
+    const u = HB.market ? base + location.hash : server ? server + '/' + location.hash : '';
+    if (NAT?.share) return NAT.share(b.dataset.n + (u ? '\n' + u : ''));
+    try {
+      if (navigator.share) return await navigator.share({ title: b.dataset.n, url: u || undefined });
+      await navigator.clipboard.writeText(b.dataset.n + ' ' + u);
+      toast(t('copied'));
+    } catch (e) {
+      if (e?.name !== 'AbortError' && u) ask(`<h2>${esc(b.dataset.n)}</h2><input type="text" readonly aria-label="${t('share')}" value="${esc(u)}">`);
+    }
+  },
   async report(b) { if (!needLogin()) return; const r = await ask(`<h2>${t('report')}</h2><label>${t('why')}<select name="why">${opts(['fraud', 'category', 'duplicate', 'cruelty', 'banned', 'abuse', 'other'].map(k => [k, t('w_' + k)]), '')}</select></label><textarea name="text" maxlength="500" aria-label="${t('desc')}"></textarea>${upl('img', t('proof'))}`, t('send')); if (r) { await api('POST', 'reports', { type: b.dataset.t, target: b.dataset.id, ...r }); toast(t('thanks')); } },
   async blockU(b) { if (!needLogin()) return; await api('POST', 'blocks/' + b.dataset.id); await sync(); show(1); },
   async status(b) { await api('POST', `listings/${b.dataset.id}/status`, { to: b.dataset.to }); show(1); }, async delAd(b) { if (await ask(`<p>${t('delq')}</p>`, t('del'), 1)) { await api('DELETE', 'listings/' + b.dataset.id); show(1); } },
@@ -1358,6 +1393,11 @@ document.addEventListener('change', async e => {
     if (x.name === 'region') {
       const was = $('#dlg').dataset.was || '', attempt = ++geoAttempt;
       er.textContent = ''; save.disabled = x.value === 'me';
+      if (!x.value || x.value === 'me') {
+        const filter = f.querySelector('[data-c=cityf]');
+        if (filter) filter.value = '';
+        for (const label of f.querySelectorAll('.cl label')) label.hidden = false;
+      }
       if (x.value === 'me') {
         er.textContent = t('locating');
         try {
@@ -1417,7 +1457,28 @@ document.addEventListener('input', e => { const x = e.target;
     return;
   }
   if (x.form?.dataset.f === 'ad' && x.type !== 'file') return adProgress(x.form, true);
-  if (x.dataset.c === 'wz') { wz[x.name] = x.value.trim(); $('#wzt').textContent = wzT(); $('[data-a=wclr]').hidden = !(Object.values(wz).some(Boolean) || getP().region || getP().near); clearTimeout(cpT); return cpT = setTimeout(async () => { const n = ++cpN, d = await api('GET', 'listings', geoQ(wzQ())).catch(() => null), b = $('#wzb'); if (d && b && n === cpN) b.lastChild.textContent = `${t('show')} (${d.total} ${t('found')})`; }, 250); } if (x.dataset.c !== 'cityf') return; const k = fold(x.value.trim()); let one = null; for (const l of document.querySelectorAll('#dlg .cl label')) { const ok = !k || l.dataset.s.includes(k); l.hidden = !ok; if (ok && k && !one) one = l; } if (one) { const radio = one.querySelector('input'); radio.checked = true; $('#dlg').dataset.was = radio.value; geoAttempt++; $('#dlg button.go').disabled = false; $('#dlg .err').textContent = ''; } clearTimeout(cpT); cpT = setTimeout(countP, 250); });
+  if (x.dataset.c === 'wz') { wz[x.name] = x.value.trim(); $('#wzt').textContent = wzT(); $('[data-a=wclr]').hidden = !(Object.values(wz).some(Boolean) || getP().region || getP().near); clearTimeout(cpT); return cpT = setTimeout(async () => { const n = ++cpN, d = await api('GET', 'listings', geoQ(wzQ())).catch(() => null), b = $('#wzb'); if (d && b && n === cpN) b.lastChild.textContent = `${t('show')} (${d.total} ${t('found')})`; }, 250); }
+  if (x.dataset.c !== 'cityf') return;
+  const f = x.form, k = fold(x.value.trim()), button = f.querySelector('button.go');
+  let first;
+  for (const label of f.querySelectorAll('.cl label')) {
+    label.hidden = !!k && !label.dataset.s.includes(k);
+    if (!label.hidden && !first) first = label;
+  }
+  clearTimeout(cpT);
+  cpN++;
+  geoAttempt++;
+  const selected = k ? first?.querySelector('input') : f.querySelector('[name=region][value=""]');
+  const checked = f.querySelector('[name=region]:checked');
+  if (checked) checked.checked = false;
+  button.textContent = t('show');
+  button.disabled = !selected;
+  f.querySelector('.err').textContent = selected ? '' : adText('Şəhər və ya rayon tapılmadı.', 'Город или район не найден.');
+  $('#dlg').dataset.was = selected?.value || '';
+  if (!selected) { f.querySelector('.kmr').hidden = true; return; }
+  selected.checked = true;
+  cpT = setTimeout(countP, 250);
+});
 let cpT = 0, cpN = 0, geoAttempt = 0; async function countP() { const f = $('#dlg form'), n = ++cpN; if (!f?.querySelector('.cl')) return; const selected = val(f);
   const onlyCity = f.querySelector('[name=km][value="0"]');
   onlyCity.closest('label').hidden = selected.region === 'me';
