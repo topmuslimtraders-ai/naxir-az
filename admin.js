@@ -1,5 +1,5 @@
-import { periodOf, makeMeter, insights, selectDay, saveCSV } from './insights.js?v=f7bb5ae3322c4ef6';
-import { phoneOf, validMarketPhone, can, ROLES, THEMES, GROUPS, SPECS, specsFor, optsOf, fold, CITIES, KMS, nearest, distKm } from './core.js?v=f7bb5ae3322c4ef6'; import { T, RULES, PRIV } from './i18n.js?v=f7bb5ae3322c4ef6';
+import { periodOf, makeMeter, insights, selectDay, saveCSV } from './insights.js?v=60ed84d75bccc5e5';
+import { phoneOf, validMarketPhone, can, ROLES, THEMES, GROUPS, SPECS, specsFor, optsOf, fold, CITIES, KMS, nearest, distKm } from './core.js?v=60ed84d75bccc5e5'; import { T, RULES, PRIV } from './i18n.js?v=60ed84d75bccc5e5';
 const $ = s => document.querySelector(s), v = $('#v'), esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const fallback = new Map();
 const LS = {
@@ -30,6 +30,16 @@ const inApp = HB.market && !!(NAT || liveAndroid || HB.platform === 'ios' || HB.
   || new URLSearchParams(location.search || '').get('app') === 'android'
   || /; wv\)/i.test(window.navigator?.userAgent || ''));
 const staffPage = HB.market && !inApp && /\/admin(?:\.html)?$/.test(location.pathname || '');
+function shareControl(l) {
+  // WebView only accepts direct taps on an allowlisted navigation.
+  if (liveAndroid && /^#\/l\/[a-zA-Z0-9_-]{1,128}$/.test(location.hash)) {
+    const [major, minor, patch] = liveAndroid.split('.').map(Number);
+    if (major > 1 || (major === 1 && (minor > 9 || (minor === 9 && patch >= 1)))) {
+      return `<a class="hrt" href="https://topmuslimtraders-ai.github.io/naxir-az/share-listing" aria-label="${t('share')}">${ic('share')}</a>`;
+    }
+  }
+  return `<button class="hrt" data-a="share" data-n="${esc(l.title)}" aria-label="${t('share')}">${ic('share')}</button>`;
+}
 function androidDownload() {
   if (!HB.market || inApp || staffPage || !/^Naxir\.az-\d+\.\d+\.\d+\.apk$/.test(HB.apk || '')) return '';
   return `<a class="b" href="./${HB.apk}" download>${ic('down')}${adText('Android üçün yüklə', 'Скачать для Android')} · APK</a>`;
@@ -114,7 +124,7 @@ const goPlace = p => { setP(p); const { r, q } = cur(); if (r === 's') { const {
 /* ---- bo'laklar ---- */
 const src = s => s.startsWith('/uploads/') ? server + s : s.replace(/^(p|ic)\//, '$1-'), cat = id => conf.cats.find(c => c.id === id), cn = c => c ? c.n[L()] || c.n[0] : '—';
 const imageAttr = path => (HB.sharedTest || (HB.market && token)) && path.startsWith('/uploads/') ? privateImage(path) : `src="${esc(src(path))}"`;
-const pic = (s, a) => s?.startsWith('demo:') ? `<img src="p-${esc(s.slice(5).replace(/^p\//, ''))}.jpg" alt="${esc(a || '')}" loading="lazy">` : s ? `<img ${imageAttr(s)} alt="${esc(a || '')}" loading="lazy">` : '';
+const pic = (s, a, eager = false) => s?.startsWith('demo:') ? `<img src="p-${esc(s.slice(5).replace(/^p\//, ''))}.jpg" alt="${esc(a || '')}" loading="${eager ? 'eager' : 'lazy'}">` : s ? `<img ${imageAttr(s)} alt="${esc(a || '')}" loading="${eager ? 'eager' : 'lazy'}">` : '';
 const nf = x => new Intl.NumberFormat('ru').format(+x || 0), money = l => l.price == null ? t('neg') : new Intl.NumberFormat('ru').format(l.price) + ' ₼';
 const day = x => { const d = new Date(x), n = new Date(), s = d.toDateString(); if (s === n.toDateString()) return t('today'); n.setDate(n.getDate() - 1); return s === n.toDateString() ? t('yest') : d.toLocaleDateString('ru'); }, hm = x => new Date(x).toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' });
 const ageT = l => l.age != null ? l.age + ' ' + t(l.ageU === 'y' ? 'yr' : 'mon') : '', bits = l => [l.sex && t(l.sex), ageT(l), l.qty > 1 && l.qty + ' ' + unit(l)].filter(Boolean).join(', '), unit = l => t(cat(l.cat)?.goods || l.cat === 'bees' ? 'pcs' : 'head');
@@ -303,7 +313,7 @@ function memberAccess(register) {
       <p class="err" id="nx-error" role="alert"></p>
       <a class="b nx-recover" hidden href="${register?'#/login':'#/register'}">${register?t('login'):t('reg')}</a>
       <button class="go" type="submit">${register?adText('Hesab yarat','Создать аккаунт'):t('login')}</button>
-      ${register ? `<p class="nx-note">${adText('Nömrə yalnız giriş üçündür. SMS təsdiqi yoxdur. Alıcılarla mesajla əlaqə saxlayın.', 'Номер нужен только для входа. Подтверждения по СМС нет. Общайтесь с покупателями в чате.')}</p>` : ''}
+      ${register ? `<p class="nx-note">${adText('Öz nömrənizi yazın. SMS təsdiqi yoxdur. Nömrəniz yalnız zənglərə icazə verdiyiniz elanlarda, hesaba daxil olmuş alıcılara göstərilir.', 'Укажите свой номер. Подтверждения по СМС нет. Номер увидят только вошедшие покупатели в тех объявлениях, где вы разрешите звонки.')}</p>` : ''}
     </form>
     <a class="nx-return" href="#/">${ic('back')}${adText('Bazara qayıt','Вернуться на рынок')}</a>
   </section>`;
@@ -565,11 +575,11 @@ let form = null; const V = {
     ${comparisonBar()}`];
   },
   async l([id]) {
-    const l = await api('GET', 'listings/' + id, { ...geoQ(placeQ()), similar: '1' }), c = cat(l.cat), far = l.km != null ? `${l.km} ${t('km')}` : '', big = [['pin', city(l.region) + (far ? ', ' + far : '')], ['cal', ageT(l) || l.breed || cn(c)], ['scale', l.weight ? l.weight + ' ' + t('kg') : l.qty + ' ' + unit(l)]], pills = [[!c?.goods && l.vet && t('vet'), 'gr'], [l.x?.vacc && t('vaccd'), 'gr'], [l.x?.milk && `${l.x.milk} ${t('lday')} ${t('milkw')}`, 'bl'], [l.x?.preg && t('x_preg'), 'am'], [l.delivery && t('deliv'), 'bl'], [l.x?.swap && t('x_swap')], [l.neg && t('neg'), 'am']].filter(x => x[0]), F = facts(l), N = l.imgs.length;
+    const l = await api('GET', 'listings/' + id, { ...geoQ(placeQ()), similar: '1' }), c = cat(l.cat), far = l.km != null ? `${l.km} ${t('km')}` : '', big = [['pin', city(l.region) + (far ? ', ' + far : '')], ['cal', ageT(l) || l.breed || cn(c)], ['scale', l.weight ? l.weight + ' ' + t('kg') : l.qty + ' ' + unit(l)]], pills = [[!c?.goods && l.vet && t('vet'), 'gr'], [l.x?.vacc && t('vaccd'), 'gr'], [l.x?.milk && `${l.x.milk} ${t('lday')} ${t('milkw')}`, 'bl'], [l.x?.preg && t('x_preg'), 'am'], [l.delivery && t('deliv'), 'bl'], [l.x?.swap && t('x_swap')], [l.neg && t('neg'), 'am']].filter(x => x[0]), F = facts(l);
     const sim = l.similar || [];
-    return [l.title, `${liveBar('detail',l)}${l.status !== 'active' && (!HB.market || l.reason) ? `<p class="note r">${t('st_' + l.status)}${l.reason ? ': ' + esc(T['w_' + l.reason] ? t('w_' + l.reason) : l.reason) : ''}</p>` : ''}<div class="lay"><div><div class="gw"><div class="gal">${l.imgs.map(i => `<div class="ph">${pic(i, l.title)}</div>`).join('')}</div><span class="cnt">1/${N}</span><span class="gb"><button class="hrt" data-a="share" data-n="${esc(l.title)}" aria-label="${t('share')}">${ic('share')}</button><button class="hrt${favs.has(l.id) ? ' on' : ''}" data-a="fav" data-id="${esc(l.id)}" aria-label="${t('favs')}">${ic('heart')}</button></span>${l.vip ? `<span class="vip">${ic('crown')}${t('vip')}</span>` : ''}${N > 1 ? `<div class="ths">${l.imgs.map((i, n) => `<button data-a="th" data-n="${n}"${n ? '' : ' class="on"'} aria-label="${n + 1}">${pic(i)}</button>`).join('')}</div>` : ''}</div>${l.desc ? `<div class="box des"><h3>${t('desc')}</h3><p class="pre">${esc(l.desc)}</p><span class="mut sm">${day(l.at)}, ${l.views} ${t('views').toLowerCase()}</span></div>` : ''}${F.map(([k, a]) => `<div class="box fx"><h3>${t('sp_' + k)}</h3><dl>${a.map(([n, x]) => `<div><dt>${esc(n)}</dt><dd>${esc(x)}</dd></div>`).join('')}</dl></div>`).join('')}</div>
+    return [l.title, `${liveBar('detail',l)}${l.status !== 'active' && (!HB.market || l.reason) ? `<p class="note r">${t('st_' + l.status)}${l.reason ? ': ' + esc(T['w_' + l.reason] ? t('w_' + l.reason) : l.reason) : ''}</p>` : ''}<div class="lay"><div>${listingGallery(l)}${l.desc ? `<div class="box des"><h3>${t('desc')}</h3><p class="pre">${esc(l.desc)}</p><span class="mut sm">${day(l.at)}, ${l.views} ${t('views').toLowerCase()}</span></div>` : ''}${F.map(([k, a]) => `<div class="box fx"><h3>${t('sp_' + k)}</h3><dl>${a.map(([n, x]) => `<div><dt>${esc(n)}</dt><dd>${esc(x)}</dd></div>`).join('')}</dl></div>`).join('')}</div>
     <div><div class="box"><h1>${esc(l.title)}</h1><span class="price">${money(l)}</span>${l.demo ? `<span class="st">${t('demo')}</span>` : ''}<div class="tl">${big.map(([i, x]) => `<div>${ic(i)}<span>${esc(x)}</span></div>`).join('')}</div>${pills.length ? `<div class="pls">${pills.map(([x, k]) => `<span class="${k || ''}">${ic('ok')}${esc(x)}</span>`).join('')}</div>` : ''}</div>
-    <a class="box sel" href="#/u/${esc(l.uid)}">${ava(l.seller)}<span class="f" style="gap:1px"><b>${esc(l.seller?.name)}</b><span class="mut sm">${l.seller?.verified ? t('verified') : t('seller')}, ${l.seller?.n} ${t('found')}</span></span></a>${l.mine ? `<div class="act">${l.status === 'hidden' ? '' : `<a class="b go" href="#/edit/${esc(l.id)}">${t('edit')}</a>`}<a class="b" href="#/mine">${t('mine')}</a></div>` : l.demo ? `<p class="note">${t(server ? 'e_demo' : 'demoNotice')}</p>${server ? '' : `<a class="b go" href="#/chats">${ic('chat')}${t('tryChat')}</a>`}` : l.status === 'active' ? `<p class="note">${t('safe')}</p><div class="act stick">${HB.market || l.chatOnly ? '' : `<button data-a="phone" data-id="${esc(l.id)}">${ic('phone')}${t('call')}</button>`}<button class="go" data-a="msg" data-title="${esc(l.title)}" data-id="${esc(l.id)}">${ic('chat')}${t('write')}</button></div>` : ''}${l.mine ? '' : `<button class="lk" data-a="report" data-t="listing" data-id="${esc(l.id)}">${t('report')}</button>`}${l.flags && can(me?.role, 'listings.act') ? modBtns(l) : ''}</div></div>${sim.length ? `<section class="f"><h2>${t('sim')}</h2><div class="grid">${sim.map(cardH).join('')}</div></section>` : ''}`];
+    <a class="box sel" href="#/u/${esc(l.uid)}">${ava(l.seller)}<span class="f" style="gap:1px"><b>${esc(l.seller?.name)}</b><span class="mut sm">${l.seller?.verified ? t('verified') : t('seller')}, ${l.seller?.n} ${t('found')}</span></span></a>${listingContact(l)}${l.mine ? '' : `<button class="lk" data-a="report" data-t="listing" data-id="${esc(l.id)}">${t('report')}</button>`}${l.flags && can(me?.role, 'listings.act') ? modBtns(l) : ''}</div></div>${sim.length ? `<section class="f"><h2>${t('sim')}</h2><div class="grid">${sim.map(cardH).join('')}</div></section>` : ''}`];
   },
   async new() { if (!needLogin()) return; if (!mayPost()) return [t('newad'), `<div class="box narrow"><h2>${t('e_admin_only')}</h2>${conf.support ? `<p>${t('s_sup')}: ${esc(conf.support)}</p>` : ''}</div>`]; return [t('newad'), openAdDraft()]; },
   async edit([id]) {
@@ -828,6 +838,197 @@ function readPhotos(parent) {
     photoObserver.observe(img);
   }
 }
+// The listing, thumbnails and enlarged view share each authenticated image.
+function listingGallery(l) {
+  const photos = (l.imgs || []).filter(Boolean);
+  const count = photos.length, expand = adText('Tam ekranda aç', 'На весь экран');
+  const failure = adText('Şəkil açılmadı', 'Фото не загрузилось');
+  return `<div class="gw">
+    ${count ? `<div class="gal">${photos.map((photo, n) => `
+      <button type="button" class="ph" aria-haspopup="dialog" aria-label="${expand} · ${n + 1}/${count}">
+        <span class="gallery-media" data-load="pending">
+          ${pic(photo, l.title, true)}
+          <span class="gallery-error">${ic('cam')}${failure}</span>
+        </span>
+        <span class="gallery-expand" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></span>
+      </button>`).join('')}</div><span class="cnt" aria-live="polite">1/${count}</span>` :
+      `<div class="gallery-empty">${ic('cam')}${adText('Şəkil yoxdur','Нет фотографии')}</div>`}
+    <span class="gb">${shareControl(l)}<button class="hrt${favs.has(l.id) ? ' on' : ''}" data-a="fav" data-id="${esc(l.id)}" aria-label="${t('favs')}">${ic('heart')}</button></span>
+    ${l.vip ? `<span class="vip">${ic('crown')}${t('vip')}</span>` : ''}
+    ${count > 1 ? `<div class="ths">${photos.map((_, n) => `<button data-a="th" data-n="${n}"${n ? '' : ' class="on" aria-current="true"'} aria-label="${t('photo')} ${n + 1}"><span>${n + 1}</span><img alt="" hidden></button>`).join('')}</div>` : ''}
+  </div>`;
+}
+
+function bindListingGallery() {
+  const track = $('.gal');
+  if (!track) return;
+  const gallery = track.closest('.gw'), thumbs = gallery.querySelectorAll('.ths button');
+  const slides = [...track.children].map((button, index) => {
+    const media = button.querySelector('.gallery-media'), img = media.querySelector('img');
+    const path = img.dataset.privatePhoto, thumb = thumbs[index]?.querySelector('img');
+    const state = value => {
+      media.dataset.load = value;
+      button.setAttribute('aria-busy', String(value === 'pending'));
+      if (thumb && value === 'ready') { thumb.src = img.src; thumb.hidden = false; }
+    };
+    img.onload = () => state('ready');
+    img.onerror = () => state('failed');
+    async function load() {
+      state('pending');
+      if (path) {
+        if (photoURLs.delete(img.src)) URL.revokeObjectURL(img.src);
+        img.removeAttribute('src');
+        img.dataset.privatePhoto = path;
+        await loadPhoto(img);
+        if (img.isConnected && !img.getAttribute('src')) state('failed');
+      } else img.src = img.src;
+    }
+    // Thumbnails use these same URLs. Don't defer the first image to a scroll event.
+    img.fetchPriority = index ? 'low' : 'high';
+    if (path) load();
+    else if (img.complete) state(img.naturalWidth ? 'ready' : 'failed');
+    button.onclick = () => openGallery(track, slides, index);
+    return { button, media, img, load };
+  });
+  track.onscroll = () => {
+    if (!track.clientWidth) return;
+    const n = Math.max(0, Math.min(slides.length - 1, Math.round(track.scrollLeft / track.clientWidth)));
+    gallery.querySelector('.cnt').textContent = `${n + 1}/${slides.length}`;
+    thumbs.forEach((thumb, i) => {
+      thumb.classList.toggle('on', i === n);
+      if (i === n) thumb.setAttribute('aria-current', 'true');
+      else thumb.removeAttribute('aria-current');
+    });
+    const thumb = thumbs[n];
+    if (thumb) {
+      const row = thumb.parentElement;
+      row.scrollLeft = thumb.offsetLeft - (row.clientWidth - thumb.offsetWidth) / 2;
+    }
+  };
+}
+
+function openGallery(track, slides, index) {
+  const dialog = $('#dlg');
+  if (dialog.open) return;
+  const control = (key, label, icon) => `<button type="button" data-photo="${key}" aria-label="${label}" title="${label}">${icon}</button>`;
+  const previous = control('previous', adText('Əvvəlki şəkil', 'Предыдущее фото'), ic('back'));
+  const next = control('next', adText('Növbəti şəkil', 'Следующее фото'), ic('back'));
+  dialog.classList.add('photo-view');
+  dialog.setAttribute('aria-label', t('photos'));
+  dialog.innerHTML = `<div class="photo-head"><strong></strong><span aria-live="polite"></span>${control('close', t('close'), ic('x'))}</div>
+    <div class="photo-stage"></div>
+    <div class="photo-controls">${slides.length > 1 ? previous : ''}
+      <div class="photo-scale">${control('out', adText('Kiçilt','Уменьшить'), '−')}${control('reset', adText('İlkin ölçü','Исходный размер'), '100%')}${control('in', adText('Böyüt','Увеличить'), ic('plus'))}</div>
+      <button type="button" data-photo="retry">${adText('Yenidən cəhd et','Повторить')}</button>
+      ${slides.length > 1 ? next : ''}
+    </div>`;
+  const stage = dialog.querySelector('.photo-stage'), controls = dialog.querySelector('.photo-controls');
+  const reset = controls.querySelector('[data-photo=reset]');
+  const pointers = new Map();
+  let scale = 1, x = 0, y = 0, start, lastTap;
+  const zoom = (value, cx = 0, cy = 0, dx = 0, dy = 0) => {
+    const img = slides[index].img;
+    const w = stage.clientWidth, h = stage.clientHeight;
+    const fit = Math.min(w / img.naturalWidth, h / img.naturalHeight);
+    const nextScale = img.naturalWidth ? Math.min(4, Math.max(1, value)) : 1;
+    const clamp = (offset, space) => Math.sign(offset) * Math.min(Math.abs(offset), Math.max(0, space / 2));
+    x = nextScale === 1 ? 0 : clamp(cx + (x - cx) * nextScale / scale + dx, img.naturalWidth * fit * nextScale - w);
+    y = nextScale === 1 ? 0 : clamp(cy + (y - cy) * nextScale / scale + dy, img.naturalHeight * fit * nextScale - h);
+    scale = nextScale;
+    img.style.transform = `translate(${x}px,${y}px) scale(${scale})`;
+    reset.textContent = `${Math.round(scale * 100)}%`;
+    stage.classList.toggle('magnified', scale > 1);
+  };
+  const restore = () => {
+    const { button, media, img } = slides[index];
+    img.style.removeProperty('transform');
+    button.prepend(media);
+  };
+  function showPhoto(step) {
+    if (step) restore();
+    pointers.clear();
+    start = lastTap = null;
+    index = (index + step + slides.length) % slides.length;
+    const { media, img } = slides[index];
+    stage.append(media);
+    dialog.querySelector('.photo-head strong').textContent = img.alt;
+    dialog.querySelector('.photo-head span').textContent = `${index + 1} / ${slides.length}`;
+    zoom(1);
+  }
+  const commands = {
+    close: () => dialog.close(),
+    previous: () => showPhoto(-1), next: () => showPhoto(1),
+    in: () => zoom(scale + .5), out: () => zoom(scale - .5), reset: () => zoom(1),
+    retry: () => { slides[index].load(); dialog.querySelector('[data-photo=close]').focus(); }
+  };
+  for (const b of dialog.querySelectorAll('[data-photo]')) b.onclick = commands[b.dataset.photo];
+  dialog.onkeydown = e => {
+    if (e.altKey || e.metaKey || e.ctrlKey) return;
+    const key = { ArrowRight: 'next', ArrowLeft: 'previous', '+': 'in', '=': 'in', '-': 'out', '0': 'reset', Escape: 'close' }[e.key];
+    if (key) { e.preventDefault(); commands[key](); }
+  };
+  // Use the pinch midpoint as the zoom anchor. Once zoomed, a drag pans instead of changing photos.
+  stage.onpointerdown = e => {
+    if (e.button !== 0 || pointers.size >= 2) return;
+    stage.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, e);
+    start = pointers.size === 1 ? e : null;
+    if (!start) lastTap = null;
+  };
+  stage.onpointermove = e => {
+    const prev = pointers.get(e.pointerId);
+    if (!prev) return;
+    const dx = e.clientX - prev.clientX, dy = e.clientY - prev.clientY;
+    if (pointers.size === 2) {
+      const other = [...pointers.values()].find(p => p !== prev);
+      const distance = p => Math.hypot(p.clientX - other.clientX, p.clientY - other.clientY);
+      const rect = stage.getBoundingClientRect();
+      zoom(scale * distance(e) / Math.max(1, distance(prev)),
+        (prev.clientX + other.clientX - rect.width) / 2 - rect.left,
+        (prev.clientY + other.clientY - rect.height) / 2 - rect.top, dx / 2, dy / 2);
+    } else if (scale > 1) zoom(scale, 0, 0, dx, dy);
+    pointers.set(e.pointerId, e);
+  };
+  stage.onpointercancel = e => { pointers.delete(e.pointerId); start = lastTap = null; };
+  stage.onpointerup = e => {
+    if (!pointers.delete(e.pointerId) || !start) return;
+    const dx = e.clientX - start.clientX, dy = e.clientY - start.clientY;
+    start = null;
+    if (Math.hypot(dx, dy) > 10) {
+      lastTap = null;
+      if (scale === 1 && slides.length > 1 && Math.abs(dx) > Math.max(48, Math.abs(dy) * 1.5)) showPhoto(dx < 0 ? 1 : -1);
+    } else if (lastTap && e.timeStamp - lastTap.timeStamp < 350 && Math.hypot(e.clientX - lastTap.clientX, e.clientY - lastTap.clientY) < 36) {
+      const rect = stage.getBoundingClientRect();
+      zoom(scale > 1 ? 1 : 2.5, e.clientX - rect.left - rect.width / 2, e.clientY - rect.top - rect.height / 2);
+      lastTap = null;
+    } else lastTap = e;
+  };
+  const resize = () => zoom(scale);
+  const pop = () => { if (dialog.open) dialog.close(); };
+  const hash = location.hash;
+  dialog.onclose = () => {
+    window.removeEventListener('popstate', pop);
+    window.removeEventListener('resize', resize);
+    root.classList.remove('photo-open');
+    restore();
+    dialog.onclose = dialog.onkeydown = null;
+    dialog.classList.remove('photo-view');
+    dialog.removeAttribute('aria-label');
+    dialog.replaceChildren();
+    if (hash === location.hash && track.isConnected) {
+      track.scrollLeft = index * track.clientWidth;
+      slides[index].button.focus({ preventScroll: true });
+    }
+    if (hash === location.hash && history.state?.nxPhoto) history.back();
+  };
+  root.classList.add('photo-open');
+  dialog.showModal();
+  showPhoto(0);
+  window.addEventListener('resize', resize);
+  window.addEventListener('popstate', pop);
+  try { history.pushState({ nxPhoto: true }, ''); } catch {} // File previews may restrict history.
+}
+
 const chatLabel = (az, ru) => lang === 'ru' ? ru : az;
 // Keep unsent text in this session's memory only. Never store private messages in localStorage.
 const chatDrafts = new Map();
@@ -1004,6 +1205,43 @@ function saveAdDraft(f) {
   const clear = f.querySelector('[data-a=discardAd]');
   if (clear) clear.hidden = false;
 }
+// Never put phone numbers in listing cards, drafts, URLs or shared links.
+function displayPhone(phone) {
+  return phone.replace(/^(\+994)(\d{2})(\d{3})(\d{2})(\d{2})$/, '$1 $2 $3 $4 $5');
+}
+const contactOwner = () => HB.market && me?.role === 'user' && !me.demo && validMarketPhone(me.phone);
+const contactInfo = () => adText(
+  'Bu elan aktiv olanda hesabına daxil olmuş alıcılar “Zəng et” düyməsinə basıb nömrənizi görə biləcəklər. İstədiyiniz vaxt zəngləri bağlaya bilərsiniz.',
+  'Пока объявление активно, вошедшие покупатели смогут увидеть ваш номер по кнопке «Позвонить». Звонки можно отключить в любой момент.');
+function callPreference(l) {
+  if (!contactOwner() || (form.id && !form.own)) return '';
+  return `<section class="box contact-setting">
+    <h2>${adText('Əlaqə', 'Связь')}</h2>
+    ${chk('sharePhone',adText('Bu elan üçün zənglərə icazə verirəm','Разрешаю звонки по этому объявлению'),l.sharePhone === true)}
+    <b dir="ltr">${esc(displayPhone(me.phone))}</b>
+    <small>${contactInfo()}</small>
+  </section>`;
+}
+function listingContact(l) {
+  const id = esc(l.id);
+  if (l.mine) {
+    const editable = l.status !== 'hidden';
+    const on = l.sharePhone === true;
+    const manage = editable && !l.demo && contactOwner() && typeof l.sharePhone === 'boolean';
+    return `<div class="act">${editable ? `<a class="b go" href="#/edit/${id}">${t('edit')}</a>` : ''}<a class="b" href="#/mine">${t('mine')}</a></div>
+      ${manage ? `<button type="button" data-a="manageCalls" data-id="${id}" data-enable="${on ? '0' : '1'}">${ic('phone')}${on ? adText('Zəngləri bağla','Отключить звонки') : adText('Zəngləri aktiv et','Включить звонки')}</button>` : ''}`;
+  }
+  if (l.demo) return `<p class="note">${t(server ? 'e_demo' : 'demoNotice')}</p>${server ? '' : `<a class="b go" href="#/chats">${ic('chat')}${t('tryChat')}</a>`}`;
+  if (l.status !== 'active') return '';
+  const showCall = HB.market ? l.canCall === true : !l.chatOnly;
+  const requestCall = !showCall && HB.market && !staffPage && !!l.seller;
+  return `<p class="note">${t('safe')}</p>
+    <div class="act stick seller-actions${showCall || requestCall ? '' : ' a1'}">
+      ${showCall ? `<button type="button" class="seller-call" data-a="phone" data-id="${id}">${ic('phone')}${t('call')}</button>` : ''}
+      ${requestCall ? `<button type="button" class="seller-call" data-a="msg" data-request-call="1" data-title="${esc(l.title)}" data-id="${id}">${ic('phone')}${adText('Nömrə istə','Запросить номер')}</button>` : ''}
+      <button type="button" class="seller-message" data-a="msg" data-title="${esc(l.title)}" data-id="${id}">${ic('chat')}${t('write')}</button>
+    </div>`;
+}
 function adForm(l) {
   const c = cat(l.cat);
   const categories = groups().map(g => g.cats.length > 1
@@ -1068,6 +1306,7 @@ function adForm(l) {
         <p class="mut sm">${t('fullh')}</p><div class="f" id="spx">${c ? specF(c.id, l.x) : ''}</div>
       </details>
     </section>
+    ${callPreference(l)}
     <p class="err" role="alert"></p>
     ${HB.market && me?.role === 'user' ? `<p class="mut sm">${adText('Dərc statusunu “Elanlarım” bölməsində görə bilərsiniz.', 'Статус публикации появится в разделе «Мои объявления».')}</p>` : ''}
     <button class="go">${t(form.id ? 'save' : 'send')}</button>
@@ -1257,6 +1496,7 @@ async function show(keep, alreadySynced = false, refresh = null) {
       stamp(livePage);
     }
     if (!r || r === 's') searchHints();
+    if (r === 'l') bindListingGallery();
     readPhotos(v);
     window.hbScene?.(r, keep, !!me);
     if (!keep) screenEvent(r);
@@ -1395,7 +1635,54 @@ const A = {
     if (d.more) b.dataset.p++; else b.remove();
   },
   async saveS() { if (!needLogin()) return; const q = { ...cur().q }; if (q.near) { const [a, b] = LS.get('pt').split(',').map(Number); q.region = a ? nearest([a, b])[0] : ''; delete q.near; } await api('POST', 'searches', q); toast(t('saved')); }, async delS(b) { await api('DELETE', 'searches/' + b.dataset.id); show(1); },
-  async phone(b) { if (!me) { if (HB.market) return needLogin(); await api('POST', `listings/${b.dataset.id}/phone`).catch(e => { if (e.code === 'demo') throw e; }); return needLogin(); } const d = await api('POST', `listings/${b.dataset.id}/phone`), n = d.phone.replace(/\D/g, ''); ask(`<h2>${esc(d.phone)}</h2><a class="b go" href="tel:+${n}">${ic('phone')}${t('call')}</a>${d.wa ? `<a class="b" href="https://wa.me/${n}" target="_blank" rel="noopener">${t('wa')}</a>` : ''}<p class="note">${t('safe')}</p>`); },
+  async manageCalls(b) {
+    if (!contactOwner()) return;
+    const enable = b.dataset.enable === '1', g = gen;
+    const title = enable ? adText('Zəngləri aktiv et','Включить звонки') : adText('Zəngləri bağla','Отключить звонки');
+    const info = enable ? contactInfo() : adText('Alıcılar bu elanda nömrənizi artıq görməyəcək. Sizə mesaj yaza biləcəklər.', 'Покупатели больше не увидят номер в этом объявлении, но смогут написать вам.');
+    if (!await ask(`<h2>${title}</h2><b dir="ltr">${esc(displayPhone(me.phone))}</b><p>${info}</p>`, title) || g !== gen) return;
+    await api('PATCH', 'listings/' + b.dataset.id, {sharePhone:enable});
+    if (g === gen) { toast(t('saved')); await show(1); }
+  },
+  async phone(b) {
+    if (!me) {
+      if (!HB.market) await api('POST', `listings/${b.dataset.id}/phone`).catch(e => { if (e.code === 'demo') throw e; });
+      return needLogin();
+    }
+    const g = gen, uid = me.id;
+    const d = await api('POST', `listings/${b.dataset.id}/phone`);
+    if (g !== gen || uid !== me?.id || $('#dlg').open) return;
+    if (!validMarketPhone(d.phone)) throw {code:'chat_only'};
+    const legacy = liveAndroid && /^1\.(?:[0-8]\.\d+|9\.0)$/.test(liveAndroid);
+    const number = esc(displayPhone(d.phone));
+    const dial = legacy ? `<b class="phone-number" dir="ltr">${number}</b>
+      <p class="mut sm">${adText('Nömrəni kopyalayın və ya birbaşa zəng üçün tətbiqi yeniləyin.', 'Скопируйте номер или обновите приложение для прямого звонка.')}</p>
+      <a class="b" data-update href="https://topmuslimtraders-ai.github.io/naxir-az/check-update">${adText('Tətbiqi yenilə','Обновить приложение')}</a>` :
+      `<a class="b seller-call" href="tel:${d.phone}">${ic('phone')}<span dir="ltr">${number}</span></a>`;
+    const dlg = $('#dlg');
+    await ask(`<section class="seller-number"><h2>${t('call')}</h2>${dial}
+      <button type="button" data-a="copyPhone">${adText('Nömrəni kopyala','Скопировать номер')}</button>
+      ${!HB.market && d.wa ? `<a class="b" href="https://wa.me/${d.phone.slice(1)}" target="_blank" rel="noopener">${t('wa')}</a>` : ''}
+      <p class="note">${t('safe')}</p></section>`);
+    if (!dlg.open && dlg.querySelector('.seller-number')) dlg.replaceChildren();
+  },
+  async copyPhone(b) {
+    const label = b.closest('.seller-number')?.querySelector('[dir=ltr]');
+    const phone = label?.textContent.replace(/\s/g, '');
+    if (!validMarketPhone(phone)) return;
+    try {
+      await navigator.clipboard.writeText(phone);
+      b.textContent = t('copied');
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(label);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      b.textContent = document.execCommand?.('copy') ? t('copied') :
+        adText('Nömrəni basıb saxlayın','Нажмите и удерживайте номер');
+    }
+  },
   chatFilter(b) { filterConversations(b.dataset.only); },
   chatEnd() { endOfChat(); },
   quickReply(b) {
@@ -1419,6 +1706,9 @@ const A = {
       <div class="err" role="alert"></div>
       <div class="act"><button type="button" data-x>${t('close')}</button><button class="go">${ic('send')}${t('send')}</button></div>
     </form>`;
+    if (b.dataset.requestCall === '1') {
+      d.querySelector('textarea').value = adText('Salam! Bu elanla bağlı sizə zəng etmək istəyirəm. Zəngləri aktiv edə bilərsiniz?', 'Здравствуйте! Я хочу позвонить вам по этому объявлению. Можете включить звонки?');
+    }
     d.onclose = null;
     d.querySelector('[data-x]').onclick = () => d.close();
     d.showModal();
@@ -1432,7 +1722,7 @@ const A = {
       await navigator.clipboard.writeText(b.dataset.n + ' ' + u);
       toast(t('copied'));
     } catch (e) {
-      if (e?.name !== 'AbortError' && u) ask(`<h2>${esc(b.dataset.n)}</h2><input type="text" readonly aria-label="${t('share')}" value="${esc(u)}">`);
+      if (e?.name !== 'AbortError' && u) ask(`<h2>${esc(b.dataset.n)}</h2><p class="pre">${esc(u)}</p>`);
     }
   },
   async report(b) { if (!needLogin()) return; const r = await ask(`<h2>${t('report')}</h2><label>${t('why')}<select name="why">${opts(['fraud', 'category', 'duplicate', 'cruelty', 'banned', 'abuse', 'other'].map(k => [k, t('w_' + k)]), '')}</select></label><textarea name="text" maxlength="500" aria-label="${t('desc')}"></textarea>${upl('img', t('proof'))}`, t('send')); if (r) { await api('POST', 'reports', { type: b.dataset.t, target: b.dataset.id, ...r }); toast(t('thanks')); } },
@@ -1530,7 +1820,9 @@ const F = {
     if (!fm || fm.sending) return;
     if (fm.pu) throw { code: 'wait_up' };
     if (!adReady(f)) return;
-    const b = { ...adData(val(f)), imgs: [...fm.imgs], pt: fm.pt };
+    const values = val(f);
+    const b = { ...adData(values), imgs: [...fm.imgs], pt: fm.pt };
+    if (contactOwner() && (!fm.id || fm.own) && typeof values.sharePhone === 'boolean') b.sharePhone = values.sharePhone;
     if (cat(b.cat)?.goods) Object.assign(b, { sex: '', breed: '', age: '', vet: false });
     fm.sending = true;
     f.inert = true;
@@ -1648,7 +1940,6 @@ document.addEventListener('change', async e => {
     }
   }
 });
-document.addEventListener('scroll', e => { const g = e.target; if (!g.classList?.contains('gal') || !g.clientWidth || !$('.cnt')) return; const n = Math.round(g.scrollLeft / g.clientWidth); $('.cnt').textContent = n + 1 + '/' + g.children.length; document.querySelectorAll('.ths button').forEach((b, i) => b.classList.toggle('on', i === n)); }, true);
 document.addEventListener('input', e => { const x = e.target;
   if (x.form?.dataset.member !== undefined) {
     const invalid = x.form.querySelector('[aria-invalid=true]');

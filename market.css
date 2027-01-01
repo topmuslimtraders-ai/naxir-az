@@ -566,3 +566,37 @@ form .nx-approval { background:var(--bg) }
 .nx-approval .c { min-height:44px; font-weight:600; cursor:pointer }
 .nx-approval .mut { margin:4px 0; line-height:1.45 }
 .nx-approval a.b { color:var(--lnk); background:var(--soft); border:0 }
+
+/* Listing actions stay within thumb reach and clear the phone's home bar. */
+.seller-actions { gap:10px; align-items:stretch; z-index:4 }
+.seller-actions button, .seller-number .seller-call {
+  min-height:50px; border:0; border-radius:12px; color:#fff;
+  padding:11px 6px; font-size:16px; line-height:1.2; font-weight:600; gap:7px
+}
+.seller-actions button.seller-call, .seller-number .seller-call { background:#12854b }
+.seller-actions button.seller-message { background:#2165d5 }
+.seller-actions button:active, .seller-number .seller-call:active { filter:brightness(.91) }
+.seller-actions svg.i { width:21px; height:21px; flex:none }
+.seller-number { display:grid; gap:12px; text-align:center }
+.seller-number .seller-call,.seller-number .phone-number { font-size:clamp(17px,5vw,21px); font-variant-numeric:tabular-nums }
+.seller-number [dir=ltr] { user-select:text; -webkit-user-select:text }
+.seller-number .note { text-align:start }
+.contact-setting .c { line-height:1.4; cursor:pointer; min-height:44px }
+.contact-setting b { font-size:18px; letter-spacing:.02em }
+.contact-setting small { color:var(--mute); line-height:1.5 }
+@media(max-width:759px) {
+  body:has(.seller-actions) #nav { display:none }
+  main:has(.seller-actions) { padding-bottom:calc(96px + env(safe-area-inset-bottom)) }
+  .stick.seller-actions {
+    position:fixed; inset:auto 0 0; background:var(--card); border-top:1px solid var(--line);
+    padding:10px 14px calc(10px + env(safe-area-inset-bottom)); box-shadow:0 -4px 18px #071e3510
+  }
+  @supports not selector(body:has(.seller-actions)) {
+    .stick.seller-actions { bottom:64px }
+    main { padding-bottom:calc(160px + env(safe-area-inset-bottom)) }
+  }
+}
+@media(max-width:359px),(min-width:760px) and (max-width:849px) {
+  .seller-actions button { font-size:14px; gap:5px }
+  .seller-actions svg.i { width:18px; height:18px }
+}
